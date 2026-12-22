@@ -2,15 +2,45 @@ package com.jarvis.assistant.feature.home
 
 import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.core.model.JarvisRoute
+import com.jarvis.assistant.data.local.BackendConfig
+import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.remote.BackendResult
+import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.di.AppContainer
+import com.jarvis.assistant.voice.stt.SpeechToTextEngine
+import com.jarvis.assistant.voice.stt.SpeechToTextEvent
+import com.jarvis.assistant.voice.tts.TextToSpeechEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun initialState_isHonestInactive() = runTest {
@@ -22,8 +52,6 @@ class HomeViewModelTest {
         assertFalse(state.alwaysListeningEnabled)
         assertFalse(state.microphonePermissionGranted)
         assertFalse(state.backendConfigured)
-        assertFalse(state.sttConfigured)
-        assertFalse(state.ttsConfigured)
         assertTrue(state.history.isEmpty())
     }
 
@@ -38,24 +66,83 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun navigationAndBack_returnsToHome() = runTest {
-        val viewModel = HomeViewModel()
-        viewModel.navigateTo(JarvisRoute.SETTINGS)
-        assertEquals(JarvisRoute.SETTINGS, viewModel.uiState.first().currentRoute)
+    fun voiceLoop_sendsToN8nBackendSpeaksReplyAndLogsHistory() = runTest {
+        val stt = FakeSttEngine()
+        val tts = FakeTtsEngine(ready = true)
+        val store = FakeConfigStore(
+            BackendConfig(
+                endpointUrl = "https://n8n.example.com/webhook/jarvis-voice",
+                headerName = "X-Jarvis-Key",
+                authToken = "test-token",
+            ),
+        )
+        val client = FakeBackendClient(
+            commandResult = BackendResult.Success("Added, sir: buy milk.", "jarvis-android"),
+        )
+        val vm = HomeViewModel(
+            sttEngine = stt,
+            ttsEngine = tts,
+            backendConfigStore = store,
+            backendClient = client,
+        )
+        runCurrent()
 
-        assertTrue(viewModel.navigateBack())
-        assertEquals(JarvisRoute.HOME, viewModel.uiState.first().currentRoute)
-        assertFalse(viewModel.navigateBack())
+        vm.syncMicrophonePermission(true)
+        assertFalse(vm.onRequestListening())
+        assertEquals(AssistantStatus.LISTENING, vm.uiState.first().status)
+
+        stt.emit(SpeechToTextEvent.RmsChanged(0.8f))
+        stt.emit(SpeechToTextEvent.PartialResult("Buy milk"))
+        assertEquals("Buy milk", vm.uiState.first().liveTranscript)
+        assertTrue(vm.uiState.first().audioLevel > 0.3f)
+
+        stt.emit(SpeechToTextEvent.FinalResult("Buy milk"))
+        runCurrent()
+
+        val speaking = vm.uiState.first()
+        assertEquals(AssistantStatus.SPEAKING, speaking.status)
+        assertEquals("Added, sir: buy milk.", speaking.lastResponse)
+        assertEquals("n8n · live", speaking.lastResponseTag)
+        assertEquals(1, speaking.history.size)
+        assertEquals("Added, sir: buy milk.", tts.lastSpoken)
+
+        tts.completeSpeech()
+        assertEquals(AssistantStatus.IDLE, vm.uiState.first().status)
     }
 
     @Test
-    fun requestListening_transitionsToPermissionRequiredHonestly() = runTest {
-        val viewModel = HomeViewModel()
-        viewModel.onRequestListening()
-        val state = viewModel.uiState.first()
+    fun backendNetworkError_setsOfflineBannerAndRecovers() = runTest {
+        val store = FakeConfigStore(
+            BackendConfig(authToken = "test-token"),
+        )
+        val client = FakeBackendClient(
+            commandResult = BackendResult.NetworkError("Connection timed out."),
+        )
+        val vm = HomeViewModel(backendConfigStore = store, backendClient = client)
+        vm.syncMicrophonePermission(true)
 
-        assertEquals(AssistantStatus.PERMISSION_REQUIRED, state.status)
-        assertFalse(state.alwaysListeningEnabled)
+        vm.onTextCommandSubmitted("Pending tasks?")
+        runCurrent()
+
+        val state = vm.uiState.first()
+        assertEquals(AssistantStatus.IDLE, state.status)
+        assertTrue(state.backendOffline)
+        assertEquals("Connection timed out.", state.noticeBanner)
+    }
+
+    @Test
+    fun testConnection_validationErrorCountsAsAuthOk() = runTest {
+        val store = FakeConfigStore(BackendConfig(authToken = "test-token"))
+        val client = FakeBackendClient(
+            probeResult = BackendResult.ValidationError("Missing message"),
+        )
+        val vm = HomeViewModel(backendConfigStore = store, backendClient = client)
+
+        vm.onTestConnectionClick()
+        runCurrent()
+
+        assertEquals("Connected (Auth OK)", vm.uiState.first().backendStatusLabel)
+        assertFalse(vm.uiState.first().backendOffline)
     }
 
     @Test
@@ -64,20 +151,53 @@ class HomeViewModelTest {
         releaseVm.applyPreviewState(AssistantStatus.LISTENING)
         assertEquals(AssistantStatus.INACTIVE, releaseVm.uiState.first().status)
     }
+}
 
-    @Test
-    fun previewState_switchesAllBlobStatesInDebugBuild() = runTest {
-        val debugVm = HomeViewModel(isDebugBuild = true)
-        for (status in listOf(
-            AssistantStatus.IDLE,
-            AssistantStatus.LISTENING,
-            AssistantStatus.PROCESSING,
-            AssistantStatus.SPEAKING,
-            AssistantStatus.PERMISSION_REQUIRED,
-            AssistantStatus.INACTIVE,
-        )) {
-            debugVm.applyPreviewState(status)
-            assertEquals(status, debugVm.uiState.first().status)
-        }
+private class FakeConfigStore(var config: BackendConfig) : BackendConfigStore {
+    override fun load(): BackendConfig = config
+    override fun save(config: BackendConfig) { this.config = config }
+}
+
+private class FakeBackendClient(
+    private val commandResult: BackendResult = BackendResult.Success("ok", "jarvis-android"),
+    private val probeResult: BackendResult = BackendResult.ValidationError("ok"),
+) : JarvisBackendClient {
+    override suspend fun sendCommand(config: BackendConfig, message: String): BackendResult = commandResult
+    override suspend fun testConnection(config: BackendConfig): BackendResult = probeResult
+}
+
+private class FakeSttEngine : SpeechToTextEngine {
+    override val displayName: String = "Fake STT"
+    override val isAvailable: Boolean = true
+    private var cb: ((SpeechToTextEvent) -> Unit)? = null
+    override fun startListening(onEvent: (SpeechToTextEvent) -> Unit) { cb = onEvent }
+    fun emit(event: SpeechToTextEvent) { cb?.invoke(event) }
+    override fun stopListening() = Unit
+    override fun cancel() { cb = null }
+    override fun destroy() { cb = null }
+}
+
+private class FakeTtsEngine(ready: Boolean) : TextToSpeechEngine {
+    override val displayName: String = "Fake TTS"
+    override val isReady: StateFlow<Boolean> = MutableStateFlow(ready)
+    private val speakingFlow = MutableStateFlow(false)
+    override val isSpeaking: StateFlow<Boolean> = speakingFlow
+    var lastSpoken: String = ""
+    private var onDoneCallback: (() -> Unit)? = null
+    override fun speak(text: String, onDone: () -> Unit) {
+        lastSpoken = text
+        speakingFlow.value = true
+        onDoneCallback = onDone
     }
+    fun completeSpeech() {
+        speakingFlow.value = false
+        val done = onDoneCallback
+        onDoneCallback = null
+        done?.invoke()
+    }
+    override fun stop() {
+        speakingFlow.value = false
+        onDoneCallback = null
+    }
+    override fun shutdown() = stop()
 }

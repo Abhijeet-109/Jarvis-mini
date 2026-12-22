@@ -15,6 +15,14 @@ class JarvisApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        appContainer = AppContainer(isDebugBuild = isDebuggable)
+        appContainer = AppContainer(
+            context = this,
+            isDebugBuild = isDebuggable,
+        )
+    }
+
+    override fun onTerminate() {
+        appContainer.release()
+        super.onTerminate()
     }
 }

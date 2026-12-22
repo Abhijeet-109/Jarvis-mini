@@ -44,14 +44,14 @@ import com.jarvis.assistant.ui.theme.ObsidianCanvas
 /**
  * Editorial chronological transcript screen separated by hairline rules.
  *
- * Displays an honest empty state when no real backend conversations exist.
+ * Displays real local voice and typed entries captured during the session.
  */
 @Composable
 fun HistoryScreen(
     state: AssistantState,
     onBackClick: () -> Unit,
     onMicClick: () -> Unit,
-    onSendAttempt: () -> Unit,
+    onSendCommand: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -67,17 +67,6 @@ fun HistoryScreen(
         JarvisSubTopBar(
             title = "History",
             onBackClick = onBackClick,
-            trailing = if (state.isPreviewMode) {
-                {
-                    Text(
-                        text = "sample preview",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = DimSlate,
-                    )
-                }
-            } else {
-                null
-            },
         )
 
         if (state.history.isEmpty()) {
@@ -96,7 +85,7 @@ fun HistoryScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Responses will appear here once voice and n8n backend integration are connected.",
+                    text = "Speak or type a message to see your local transcript log here.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedAsh,
                     textAlign = TextAlign.Center,
@@ -130,7 +119,6 @@ fun HistoryScreen(
             }
         }
 
-        // Docked composer bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,8 +133,9 @@ fun HistoryScreen(
                 leadingMicClick = onMicClick,
                 onActionClick = {
                     if (draft.isNotBlank()) {
+                        val text = draft
                         draft = ""
-                        onSendAttempt()
+                        onSendCommand(text)
                     }
                 },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

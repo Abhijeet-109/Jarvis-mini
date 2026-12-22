@@ -19,38 +19,58 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.ui.components.AcousticSwitchTrack
 import com.jarvis.assistant.ui.components.ChevronRightIcon
+import com.jarvis.assistant.ui.components.InlineStatusStrip
 import com.jarvis.assistant.ui.components.JarvisSubTopBar
 import com.jarvis.assistant.ui.components.StatusDot
 import com.jarvis.assistant.ui.theme.AlabasterBone
+import com.jarvis.assistant.ui.theme.BurnishedAmber
 import com.jarvis.assistant.ui.theme.DimSlate
 import com.jarvis.assistant.ui.theme.GraphiteElevated
 import com.jarvis.assistant.ui.theme.HairlineRule
 import com.jarvis.assistant.ui.theme.MutedAsh
 import com.jarvis.assistant.ui.theme.MutedSage
+import com.jarvis.assistant.ui.theme.MutedSignalRed
 import com.jarvis.assistant.ui.theme.ObsidianCanvas
 
 /**
- * Grouped hairline Settings screen representing real Phase 2B status honestly.
+ * Grouped hairline Settings screen with real Phase 3 voice engine state
+ * and encrypted Phase 5 n8n backend configuration.
  */
 @Composable
 fun SettingsScreen(
     state: AssistantState,
     onBackClick: () -> Unit,
+    onPermissionRowClick: () -> Unit,
+    onSaveBackendConfig: (endpointUrl: String, headerName: String, authToken: String?) -> Unit,
     onTestConnectionClick: () -> Unit,
+    onDismissNotice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showEndpointDialog by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -58,6 +78,14 @@ fun SettingsScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
+        if (!state.noticeBanner.isNullOrBlank()) {
+            InlineStatusStrip(
+                message = state.noticeBanner,
+                actionLabel = "Dismiss",
+                onActionClick = onDismissNotice,
+            )
+        }
+
         JarvisSubTopBar(
             title = "Settings",
             onBackClick = onBackClick,
@@ -88,7 +116,7 @@ fun SettingsScreen(
                     title = "Battery optimization",
                     subtitle = "Required for reliable background listening on Realme UI",
                     trailing = {
-                        ValueChevron(text = "Not checked", isConfigured = false)
+                        ValueChevron(text = "Phase 4", isConfigured = false)
                     },
                 )
             }
@@ -98,20 +126,21 @@ fun SettingsScreen(
             SettingsGroup {
                 SettingRow(
                     title = "Microphone permission",
+                    onClick = onPermissionRowClick,
                     trailing = {
                         ValueChevron(
-                            text = if (state.microphonePermissionGranted) "Allowed" else "Not requested",
+                            text = if (state.microphonePermissionGranted) "Allowed" else "Not allowed",
                             isConfigured = state.microphonePermissionGranted,
                         )
                     },
                 )
                 GroupDivider()
                 SettingRow(
-                    title = "Local speech engine (STT)",
-                    subtitle = "Offline model",
+                    title = "Speech recognition (STT)",
+                    subtitle = "Swappable baseline (Whisper planned later)",
                     trailing = {
                         ValueChevron(
-                            text = if (state.sttConfigured) "Ready" else "Not configured",
+                            text = state.sttEngineLabel,
                             isConfigured = state.sttConfigured,
                         )
                     },
@@ -119,10 +148,10 @@ fun SettingsScreen(
                 GroupDivider()
                 SettingRow(
                     title = "Voice output (TTS)",
-                    subtitle = "Offline voice",
+                    subtitle = "Swappable baseline (Piper planned later)",
                     trailing = {
                         ValueChevron(
-                            text = if (state.ttsConfigured) "Ready" else "Not configured",
+                            text = state.ttsEngineLabel,
                             isConfigured = state.ttsConfigured,
                         )
                     },
@@ -134,19 +163,25 @@ fun SettingsScreen(
             SettingsGroup {
                 SettingRow(
                     title = "Endpoint URL",
+                    subtitle = state.backendEndpointUrl,
+                    onClick = { showEndpointDialog = true },
                     trailing = {
                         ValueChevron(
-                            text = if (state.backendConfigured) "Configured" else "Not configured",
-                            isConfigured = state.backendConfigured,
+                            text = if (state.backendEndpointUrl.startsWith("https://")) "HTTPS" else "Invalid",
+                            isConfigured = state.backendEndpointUrl.startsWith("https://"),
                         )
                     },
                 )
                 GroupDivider()
                 SettingRow(
                     title = "Authentication",
-                    subtitle = "Stored securely on device",
+                    subtitle = "Header ${state.backendHeaderName} · encrypted via Android Keystore",
+                    onClick = { showAuthDialog = true },
                     trailing = {
-                        ValueChevron(text = "Token unset", isConfigured = false)
+                        ValueChevron(
+                            text = if (state.backendTokenSet) "Token set" else "Token unset",
+                            isConfigured = state.backendTokenSet,
+                        )
                     },
                 )
                 GroupDivider()
@@ -157,11 +192,19 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusDot(color = DimSlate, filled = false)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        val dotColor = when {
+                            state.backendStatusLabel.startsWith("Connected") -> MutedSage
+                            state.backendOffline || state.backendStatusLabel.startsWith("Auth failed") -> MutedSignalRed
+                            else -> DimSlate
+                        }
+                        StatusDot(
+                            color = dotColor,
+                            filled = state.backendStatusLabel.startsWith("Connected") || state.backendOffline,
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Connection status: Standby",
+                            text = "Status: ${state.backendStatusLabel}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedAsh,
                         )
@@ -169,12 +212,12 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, HairlineRule, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onTestConnectionClick)
+                            .border(1.dp, if (state.backendTesting) BurnishedAmber else HairlineRule, RoundedCornerShape(8.dp))
+                            .clickable(enabled = !state.backendTesting, onClick = onTestConnectionClick)
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                     ) {
                         Text(
-                            text = "Test",
+                            text = if (state.backendTesting) "..." else "Test",
                             style = MaterialTheme.typography.bodySmall,
                             color = AlabasterBone,
                         )
@@ -184,7 +227,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "Audio stays on your device until a wake word triggers capture. A visible notification always appears when listening is active.",
+                text = "Your API key is encrypted on-device with Android Keystore and never committed to source control. Commands are sent over HTTPS only when you submit text or finish speaking.",
                 style = MaterialTheme.typography.bodySmall,
                 color = DimSlate,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -192,7 +235,100 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+
+    if (showEndpointDialog) {
+        var urlDraft by remember { mutableStateOf(state.backendEndpointUrl) }
+        var headerDraft by remember { mutableStateOf(state.backendHeaderName) }
+        AlertDialog(
+            onDismissRequest = { showEndpointDialog = false },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Backend Endpoint", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = urlDraft,
+                        onValueChange = { urlDraft = it },
+                        label = { Text("HTTPS Webhook URL") },
+                        singleLine = true,
+                        colors = darkFieldColors(),
+                    )
+                    OutlinedTextField(
+                        value = headerDraft,
+                        onValueChange = { headerDraft = it },
+                        label = { Text("Auth Header Name") },
+                        singleLine = true,
+                        colors = darkFieldColors(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSaveBackendConfig(urlDraft, headerDraft, null)
+                    showEndpointDialog = false
+                }) {
+                    Text("Save", color = BurnishedAmber)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndpointDialog = false }) {
+                    Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
+    }
+
+    if (showAuthDialog) {
+        var tokenDraft by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAuthDialog = false },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Jarvis API Key", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Paste the value from your n8n credential \"Jarvis Mobile Auth\" (header ${state.backendHeaderName}). Encrypted with Android Keystore.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAsh,
+                    )
+                    OutlinedTextField(
+                        value = tokenDraft,
+                        onValueChange = { tokenDraft = it },
+                        label = { Text("Header Value") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        colors = darkFieldColors(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSaveBackendConfig(state.backendEndpointUrl, state.backendHeaderName, tokenDraft)
+                    showAuthDialog = false
+                }) {
+                    Text("Save", color = BurnishedAmber)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAuthDialog = false }) {
+                    Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
+    }
 }
+
+@Composable
+private fun darkFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = AlabasterBone,
+    unfocusedTextColor = AlabasterBone,
+    focusedBorderColor = BurnishedAmber,
+    unfocusedBorderColor = HairlineRule,
+    focusedLabelColor = BurnishedAmber,
+    unfocusedLabelColor = MutedAsh,
+    cursorColor = BurnishedAmber,
+)
 
 @Composable
 private fun SectionEyebrow(label: String) {
@@ -225,11 +361,13 @@ private fun GroupDivider() {
 private fun SettingRow(
     title: String,
     subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,6 +384,8 @@ private fun SettingRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedAsh,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

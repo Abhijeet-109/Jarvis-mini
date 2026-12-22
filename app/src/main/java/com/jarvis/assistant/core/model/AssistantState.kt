@@ -1,5 +1,7 @@
 package com.jarvis.assistant.core.model
 
+import com.jarvis.assistant.data.local.BackendConfig
+
 /**
  * Top-level navigation routes (3-route structure per design spec).
  * Voice states remain inside [HOME] rather than pushing separate screens.
@@ -12,9 +14,6 @@ enum class JarvisRoute {
 
 /**
  * High-level visual and interaction status of Jarvis.
- *
- * In Phase 2B no microphone, wake-word, STT, TTS, or backend services run;
- * the app always launches in [INACTIVE] to represent actual state honestly.
  */
 enum class AssistantStatus(val displayLabel: String) {
     INACTIVE("Inactive"),
@@ -43,18 +42,27 @@ data class HistoryItem(
 data class AssistantState(
     val currentRoute: JarvisRoute = JarvisRoute.HOME,
     val status: AssistantStatus = AssistantStatus.INACTIVE,
-    val statusMessage: String = "Microphone features are not enabled in this build.",
+    val statusMessage: String = "Tap below to grant microphone access for manual voice mode.",
     val liveTranscript: String = "",
     val lastCommandEcho: String = "",
     val lastResponse: String = "",
+    val lastResponseTitle: String = "Mini Jarvis",
     val lastResponseTag: String? = null,
     val processingHint: String = "",
+    val noticeBanner: String? = null,
     val alwaysListeningEnabled: Boolean = false,
     val microphonePermissionGranted: Boolean = false,
     val backendOffline: Boolean = false,
+    val backendEndpointUrl: String = BackendConfig.DEFAULT_ENDPOINT_URL,
+    val backendHeaderName: String = BackendConfig.DEFAULT_HEADER_NAME,
+    val backendTokenSet: Boolean = false,
+    val backendStatusLabel: String = "Token unset",
     val backendConfigured: Boolean = false,
+    val backendTesting: Boolean = false,
     val sttConfigured: Boolean = false,
+    val sttEngineLabel: String = "Not configured",
     val ttsConfigured: Boolean = false,
+    val ttsEngineLabel: String = "Not configured",
     val audioLevel: Float = 0f,
     val isPreviewMode: Boolean = false,
     val history: List<HistoryItem> = emptyList(),

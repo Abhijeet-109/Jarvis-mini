@@ -1,14 +1,22 @@
 package com.jarvis.assistant
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.core.model.JarvisRoute
 import com.jarvis.assistant.feature.history.HistoryScreen
 import com.jarvis.assistant.feature.home.HomeScreen
@@ -17,10 +25,18 @@ import com.jarvis.assistant.feature.settings.SettingsScreen
 import com.jarvis.assistant.ui.theme.JarvisTheme
 
 /**
- * Single launcher Activity hosting the Acoustic Obsidian Compose UI
- * and clean 3-route navigation (Home, History, Settings).
+ * Single launcher Activity hosting the Acoustic Obsidian Compose UI,
+ * 3-route navigation, runtime RECORD_AUDIO permission, and Phase 5 Settings.
  */
 class MainActivity : ComponentActivity() {
+
+    private lateinit var viewModel: HomeViewModel
+
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.onPermissionResult(granted)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -29,17 +45,22 @@ class MainActivity : ComponentActivity() {
         )
 
         val appContainer = (application as JarvisApp).appContainer
+        viewModel = ViewModelProvider(
+            this,
+            HomeViewModel.provideFactory(appContainer),
+        )[HomeViewModel::class.java]
+        viewModel.syncMicrophonePermission(hasMicPermission())
 
         setContent {
             JarvisTheme {
-                val viewModel: HomeViewModel = viewModel(
-                    factory = HomeViewModel.provideFactory(appContainer),
-                )
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
                 BackHandler(
                     enabled = uiState.currentRoute != JarvisRoute.HOME ||
-                        uiState.status != com.jarvis.assistant.core.model.AssistantStatus.INACTIVE,
+                        uiState.status == AssistantStatus.LISTENING ||
+                        uiState.status == AssistantStatus.PROCESSING ||
+                        uiState.status == AssistantStatus.SPEAKING ||
+                        uiState.isPreviewMode,
                 ) {
                     viewModel.navigateBack()
                 }
@@ -50,11 +71,17 @@ class MainActivity : ComponentActivity() {
                         isDebugBuild = viewModel.isDebugBuild,
                         onHistoryClick = { viewModel.navigateTo(JarvisRoute.HISTORY) },
                         onSettingsClick = { viewModel.navigateTo(JarvisRoute.SETTINGS) },
-                        onRequestListening = viewModel::onRequestListening,
+                        onRequestListening = {
+                            if (viewModel.onRequestListening()) {
+                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        onStopListening = viewModel::onStopListening,
                         onContinueWithTextOnly = viewModel::onContinueWithTextOnly,
                         onDismissActive = viewModel::onDismissActive,
-                        onTextCommandAttempt = viewModel::onTextCommandAttempt,
-                        onRetryConnection = viewModel::onRetryConnection,
+                        onOpenAppPermissions = ::openAppPermissionSettings,
+                        onTextCommandSubmitted = viewModel::onTextCommandSubmitted,
+                        onDismissNotice = viewModel::onDismissNotice,
                         onPreviewStateSelected = viewModel::applyPreviewState,
                         onPreviewAudioLevelChange = viewModel::setPreviewAudioLevel,
                         onTogglePreviewOffline = viewModel::togglePreviewOfflineBanner,
@@ -62,22 +89,54 @@ class MainActivity : ComponentActivity() {
                     JarvisRoute.HISTORY -> HistoryScreen(
                         state = uiState,
                         onBackClick = { viewModel.navigateBack() },
-                        onMicClick = { viewModel.onRequestListening() },
-                        onSendAttempt = {
-                            viewModel.navigateTo(JarvisRoute.HOME)
-                            viewModel.onTextCommandAttempt()
+                        onMicClick = {
+                            if (viewModel.onRequestListening()) {
+                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
                         },
+                        onSendCommand = viewModel::onTextCommandSubmitted,
                     )
                     JarvisRoute.SETTINGS -> SettingsScreen(
                         state = uiState,
                         onBackClick = { viewModel.navigateBack() },
-                        onTestConnectionClick = {
-                            viewModel.navigateTo(JarvisRoute.HOME)
-                            viewModel.onTextCommandAttempt()
+                        onPermissionRowClick = {
+                            if (hasMicPermission()) {
+                                openAppPermissionSettings()
+                            } else {
+                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
                         },
+                        onSaveBackendConfig = viewModel::saveBackendConfig,
+                        onTestConnectionClick = viewModel::onTestConnectionClick,
+                        onDismissNotice = viewModel::onDismissNotice,
                     )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::viewModel.isInitialized) {
+            viewModel.syncMicrophonePermission(hasMicPermission())
+        }
+    }
+
+    override fun onStop() {
+        if (::viewModel.isInitialized) {
+            viewModel.onAppBackgrounded()
+        }
+        super.onStop()
+    }
+
+    private fun hasMicPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun openAppPermissionSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+        }
+        startActivity(intent)
     }
 }

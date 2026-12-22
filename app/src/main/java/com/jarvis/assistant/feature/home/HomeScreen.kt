@@ -90,10 +90,12 @@ fun HomeScreen(
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onRequestListening: () -> Unit,
+    onStopListening: () -> Unit,
     onContinueWithTextOnly: () -> Unit,
     onDismissActive: () -> Unit,
-    onTextCommandAttempt: () -> Unit,
-    onRetryConnection: () -> Unit,
+    onOpenAppPermissions: () -> Unit,
+    onTextCommandSubmitted: (String) -> Unit,
+    onDismissNotice: () -> Unit,
     onPreviewStateSelected: (AssistantStatus) -> Unit,
     onPreviewAudioLevelChange: (Float) -> Unit,
     onTogglePreviewOffline: () -> Unit,
@@ -110,11 +112,16 @@ fun HomeScreen(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        if (state.backendOffline) {
+        val bannerMessage = when {
+            state.backendOffline -> "Backend unreachable — offline"
+            !state.noticeBanner.isNullOrBlank() -> state.noticeBanner
+            else -> null
+        }
+        if (bannerMessage != null) {
             InlineStatusStrip(
-                message = "Backend unreachable — offline",
-                actionLabel = "Retry",
-                onActionClick = onRetryConnection,
+                message = bannerMessage,
+                actionLabel = if (state.backendOffline) "Retry" else "Dismiss",
+                onActionClick = onDismissNotice,
             )
         }
 
@@ -153,8 +160,14 @@ fun HomeScreen(
                 audioLevel = state.audioLevel,
                 modifier = Modifier
                     .size(blobSize)
-                    .clickable(enabled = isDebugBuild && state.status == AssistantStatus.INACTIVE) {
-                        showPreviewSheet = true
+                    .clickable {
+                        when (state.status) {
+                            AssistantStatus.IDLE, AssistantStatus.INACTIVE -> onRequestListening()
+                            AssistantStatus.LISTENING -> onStopListening()
+                            AssistantStatus.SPEAKING -> onDismissActive()
+                            AssistantStatus.PERMISSION_REQUIRED -> onRequestListening()
+                            AssistantStatus.PROCESSING -> Unit
+                        }
                     },
             )
 
@@ -162,7 +175,7 @@ fun HomeScreen(
 
             when (state.status) {
                 AssistantStatus.INACTIVE -> InactiveCopy(state.statusMessage)
-                AssistantStatus.IDLE -> IdleCopy()
+                AssistantStatus.IDLE -> IdleCopy(isPreviewMode = state.isPreviewMode)
                 AssistantStatus.LISTENING -> ListeningCopy(
                     transcript = state.liveTranscript,
                     audioLevel = state.audioLevel,
@@ -174,6 +187,7 @@ fun HomeScreen(
                 AssistantStatus.SPEAKING -> SpeakingCopy(
                     promptEcho = state.lastCommandEcho,
                     response = state.lastResponse,
+                    title = state.lastResponseTitle,
                     tag = state.lastResponseTag,
                 )
                 AssistantStatus.PERMISSION_REQUIRED -> PermissionCopy()
@@ -203,24 +217,37 @@ fun HomeScreen(
                         actionMode = ComposerActionMode.SEND_ARROW_MUTED,
                         onActionClick = {
                             if (draftCommand.isNotBlank()) {
+                                val text = draftCommand
                                 draftCommand = ""
-                                onTextCommandAttempt()
+                                onTextCommandSubmitted(text)
                             }
                         },
                     )
                 }
                 AssistantStatus.IDLE -> {
-                    AlwaysListeningControl(
-                        enabled = state.alwaysListeningEnabled,
-                        onToggle = onDismissActive,
-                    )
+                    if (state.isPreviewMode) {
+                        AlwaysListeningControl(
+                            enabled = state.alwaysListeningEnabled,
+                            onToggle = onDismissActive,
+                        )
+                    } else {
+                        AmberPrimaryButton(
+                            label = "Tap to speak",
+                            onClick = onRequestListening,
+                            leadingMic = true,
+                        )
+                    }
                     CommandComposer(
                         value = draftCommand,
                         onValueChange = { draftCommand = it },
                         placeholder = "Type a command...",
                         actionMode = ComposerActionMode.MIC_BUTTON,
                         onActionClick = {
-                            if (state.isPreviewMode) {
+                            if (draftCommand.isNotBlank()) {
+                                val text = draftCommand
+                                draftCommand = ""
+                                onTextCommandSubmitted(text)
+                            } else if (state.isPreviewMode) {
                                 onPreviewStateSelected(AssistantStatus.LISTENING)
                             } else {
                                 onRequestListening()
@@ -235,7 +262,7 @@ fun HomeScreen(
                             if (state.isPreviewMode) {
                                 onPreviewStateSelected(AssistantStatus.PROCESSING)
                             } else {
-                                onDismissActive()
+                                onStopListening()
                             }
                         },
                     )
@@ -304,7 +331,13 @@ fun HomeScreen(
                         onValueChange = { draftCommand = it },
                         placeholder = "Type a command...",
                         actionMode = ComposerActionMode.SEND_ARROW_MUTED,
-                        onActionClick = onTextCommandAttempt,
+                        onActionClick = {
+                            if (draftCommand.isNotBlank()) {
+                                val text = draftCommand
+                                draftCommand = ""
+                                onTextCommandSubmitted(text)
+                            }
+                        },
                     )
                 }
                 AssistantStatus.PERMISSION_REQUIRED -> {
@@ -314,7 +347,7 @@ fun HomeScreen(
                             if (state.isPreviewMode) {
                                 onPreviewStateSelected(AssistantStatus.IDLE)
                             } else {
-                                onContinueWithTextOnly()
+                                onRequestListening()
                             }
                         },
                         leadingMic = false,
@@ -332,13 +365,12 @@ fun HomeScreen(
                         ),
                         color = MutedAsh,
                         modifier = Modifier
-                            .clickable(onClick = onSettingsClick)
+                            .clickable(onClick = onOpenAppPermissions)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }
 
-            // Discreet debug-only UI preview toggle (absent in release builds)
             if (isDebugBuild) {
                 Text(
                     text = if (state.isPreviewMode) {
@@ -367,9 +399,7 @@ fun HomeScreen(
                 currentStatus = state.status,
                 audioLevel = state.audioLevel,
                 offlineBannerVisible = state.backendOffline,
-                onSelectStatus = {
-                    onPreviewStateSelected(it)
-                },
+                onSelectStatus = onPreviewStateSelected,
                 onAudioLevelChange = onPreviewAudioLevelChange,
                 onToggleOffline = onTogglePreviewOffline,
                 onClose = { showPreviewSheet = false },
@@ -398,16 +428,20 @@ private fun InactiveCopy(message: String) {
 }
 
 @Composable
-private fun IdleCopy() {
+private fun IdleCopy(isPreviewMode: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "Waiting for \u201CJarvis\u201D",
+            text = if (isPreviewMode) "Waiting for \u201CJarvis\u201D" else "Ready to listen",
             style = MaterialTheme.typography.headlineSmall,
             color = AlabasterBone,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Tap to speak anytime",
+            text = if (isPreviewMode) {
+                "Tap to speak anytime"
+            } else {
+                "Manual voice mode · tap blob or button"
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MutedAsh,
         )
@@ -436,11 +470,11 @@ private fun ListeningCopy(
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = buildAnnotatedString {
-                append(transcript)
+                append(transcript.ifBlank { "Speak now..." })
                 withStyle(SpanStyle(color = BurnishedAmber)) { append("|") }
             },
             style = MaterialTheme.typography.displaySmall,
-            color = AlabasterBone,
+            color = if (transcript.isBlank()) MutedAsh else AlabasterBone,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -533,6 +567,7 @@ private fun ProcessingCopy(
 private fun SpeakingCopy(
     promptEcho: String,
     response: String,
+    title: String,
     tag: String?,
 ) {
     val words = response.split(" ")
@@ -597,7 +632,7 @@ private fun SpeakingCopy(
                 StatusDot(color = MutedSage, filled = true)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Task created",
+                    text = title,
                     style = MaterialTheme.typography.bodySmall,
                     color = AlabasterBone,
                 )
@@ -633,7 +668,7 @@ private fun PermissionCopy() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Jarvis listens locally for your wake word and only processes commands after activation. No audio is uploaded continuously.",
+            text = "Jarvis captures audio only when you tap to speak. No audio is uploaded to any Jarvis backend.",
             style = MaterialTheme.typography.bodyMedium,
             color = MutedAsh,
             textAlign = TextAlign.Center,
@@ -761,7 +796,7 @@ private fun DebugPreviewSheetContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = "DEV PREVIEW ONLY — NO MIC OR BACKEND",
+            text = "DEV PREVIEW ONLY — VISUAL STATES",
             style = MaterialTheme.typography.labelMedium,
             color = BurnishedAmber,
         )
@@ -868,10 +903,12 @@ private fun HomeInactivePreview() {
             onHistoryClick = {},
             onSettingsClick = {},
             onRequestListening = {},
+            onStopListening = {},
             onContinueWithTextOnly = {},
             onDismissActive = {},
-            onTextCommandAttempt = {},
-            onRetryConnection = {},
+            onOpenAppPermissions = {},
+            onTextCommandSubmitted = {},
+            onDismissNotice = {},
             onPreviewStateSelected = {},
             onPreviewAudioLevelChange = {},
             onTogglePreviewOffline = {},
