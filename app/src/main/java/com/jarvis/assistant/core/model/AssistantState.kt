@@ -1,19 +1,61 @@
 package com.jarvis.assistant.core.model
 
 /**
- * High-level runtime status of Jarvis.
- *
- * Only [INACTIVE] exists in Phase 1. Listening, transcribing, thinking,
- * speaking, and error states will be added alongside the voice pipeline.
+ * Top-level navigation routes (3-route structure per design spec).
+ * Voice states remain inside [HOME] rather than pushing separate screens.
  */
-enum class AssistantStatus(val displayLabel: String) {
-    INACTIVE("Inactive"),
+enum class JarvisRoute {
+    HOME,
+    HISTORY,
+    SETTINGS,
 }
 
 /**
- * Immutable snapshot representing Jarvis's current state.
+ * High-level visual and interaction status of Jarvis.
+ *
+ * In Phase 2B no microphone, wake-word, STT, TTS, or backend services run;
+ * the app always launches in [INACTIVE] to represent actual state honestly.
+ */
+enum class AssistantStatus(val displayLabel: String) {
+    INACTIVE("Inactive"),
+    IDLE("Ready"),
+    LISTENING("Listening"),
+    PROCESSING("Thinking"),
+    SPEAKING("Speaking"),
+    PERMISSION_REQUIRED("Permission needed"),
+}
+
+/**
+ * Represents a single editorial conversation entry in History.
+ */
+data class HistoryItem(
+    val id: String,
+    val dayGroup: String,
+    val timestamp: String,
+    val userQuery: String,
+    val assistantReply: String,
+    val sourceTag: String? = null,
+)
+
+/**
+ * Immutable UI state snapshot driving Home, History, and Settings.
  */
 data class AssistantState(
+    val currentRoute: JarvisRoute = JarvisRoute.HOME,
     val status: AssistantStatus = AssistantStatus.INACTIVE,
-    val statusMessage: String = "Voice and automation features are not enabled yet.",
+    val statusMessage: String = "Microphone features are not enabled in this build.",
+    val liveTranscript: String = "",
+    val lastCommandEcho: String = "",
+    val lastResponse: String = "",
+    val lastResponseTag: String? = null,
+    val processingHint: String = "",
+    val alwaysListeningEnabled: Boolean = false,
+    val microphonePermissionGranted: Boolean = false,
+    val backendOffline: Boolean = false,
+    val backendConfigured: Boolean = false,
+    val sttConfigured: Boolean = false,
+    val ttsConfigured: Boolean = false,
+    val audioLevel: Float = 0f,
+    val isPreviewMode: Boolean = false,
+    val history: List<HistoryItem> = emptyList(),
 )

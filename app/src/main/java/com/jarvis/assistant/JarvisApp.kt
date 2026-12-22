@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import com.jarvis.assistant.di.AppContainer
 
 /**
@@ -13,6 +14,7 @@ class JarvisApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        appContainer = AppContainer()
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        appContainer = AppContainer(isDebugBuild = isDebuggable)
     }
 }
