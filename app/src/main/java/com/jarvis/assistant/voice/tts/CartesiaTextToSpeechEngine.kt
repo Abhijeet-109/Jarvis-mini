@@ -51,6 +51,7 @@ class DefaultCartesiaHttpFetcher : CartesiaHttpFetcher {
             val payload = JSONObject()
                 .put("model_id", config.modelId)
                 .put("transcript", transcript)
+                .put("language", "en")
                 .put("voice", JSONObject().put("mode", "id").put("id", config.voiceId))
                 .put(
                     "output_format",
@@ -62,6 +63,7 @@ class DefaultCartesiaHttpFetcher : CartesiaHttpFetcher {
                 .put(
                     "generation_config",
                     JSONObject()
+                        .put("emotion", delivery.emotion)
                         .put("speed", delivery.speed.toDouble())
                         .put("volume", 1.0),
                 )

@@ -12,6 +12,7 @@ import com.jarvis.assistant.data.local.CartesiaConfigStore
 import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.reminders.TaskReminderScheduler
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEvent
@@ -53,6 +54,7 @@ class VoiceCoordinator(
     private val backendConfigStore: BackendConfigStore? = null,
     private val backendClient: JarvisBackendClient? = null,
     private val cartesiaConfigStore: CartesiaConfigStore? = null,
+    private val reminderScheduler: TaskReminderScheduler? = null,
     private val historyRepository: HistoryRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val isDeviceLockedProvider: () -> Boolean = { false },
@@ -250,6 +252,48 @@ class VoiceCoordinator(
     fun setReadDetailsWhenLocked(allowed: Boolean) {
         wakeWordPrefs?.saveReadDetailsWhenLocked(allowed)
         _uiState.update { it.copy(readDetailsWhenLocked = allowed) }
+    }
+
+    /**
+     * Speaks a scheduled reminder aloud in Jarvis's voice without overlapping KWS/STT.
+     * When [openFollowUp] is true (due-time check-in), opens the 12 s hands-free reply window.
+     */
+    fun speakReminderAlert(message: String, openFollowUp: Boolean) {
+        scope.launch {
+            val tts = ttsEngine
+            stopAllSideEffects()
+            transientWarningActive = true
+            _uiState.update {
+                it.copy(
+                    status = AssistantStatus.SPEAKING,
+                    lastResponse = message,
+                    lastResponseTitle = if (openFollowUp) "Task Check-in" else "Upcoming Reminder",
+                )
+            }
+            if (tts != null && tts.isReady.value) {
+                startSpeakingCadence()
+                tts.speak(message) {
+                    stopSpeakingCadence()
+                    scope.launch {
+                        delay(postTtsGuardDelayMs)
+                        transientWarningActive = false
+                        if (openFollowUp && _uiState.value.microphonePermissionGranted) {
+                            pipelineState = VoicePipelineState.SPEAKING
+                            dispatch(VoiceEvent.TtsFinished)
+                        } else if (!servicePaused &&
+                            _uiState.value.microphonePermissionGranted &&
+                            wakeModeDesired
+                        ) {
+                            pipelineState = VoicePipelineState.IDLE_WAKE_LISTENING
+                            applyPipelineUiState(VoicePipelineState.IDLE_WAKE_LISTENING, VoiceEvent.Cancel)
+                            startWakeWordInternal()
+                        }
+                    }
+                }
+            } else {
+                transientWarningActive = false
+            }
+        }
     }
 
     fun setWakeWordEnabled(enabled: Boolean) {
@@ -1063,6 +1107,7 @@ class VoiceCoordinator(
         processingJob = scope.launch {
             when (val result = client.sendCommand(currentConfig, text)) {
                 is BackendResult.Success -> {
+                    reminderScheduler?.syncFromReply(result.reply)
                     dispatch(
                         VoiceEvent.BackendReply(
                             reply = result.reply,

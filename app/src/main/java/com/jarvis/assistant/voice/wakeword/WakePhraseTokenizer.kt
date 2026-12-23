@@ -40,7 +40,13 @@ class WakePhraseTokenizer(
         val upper = cleaned.uppercase(Locale.US)
         val tag = "@" + upper.replace(" ", "_")
 
-        // Verified multi-split preset for "Jarvis" for stronger accent coverage.
+        // Verified "All 4" preset: Jarvis, Wake up Jarvis, Hey Jarvis, OK Jarvis.
+        if (upper == "ALL PRESETS" || upper == "ALL") {
+            return WakePhraseResult(
+                displayPhrase = "All presets",
+                encodedLines = ALL_PRESET_LINES,
+            )
+        }
         if (upper == "JARVIS") {
             return WakePhraseResult(
                 displayPhrase = "Jarvis",
@@ -60,6 +66,15 @@ class WakePhraseTokenizer(
             return WakePhraseResult(
                 displayPhrase = "Hey Jarvis",
                 encodedLines = listOf("▁HE Y ▁JA R VI S $tag"),
+            )
+        }
+        if (upper == "OK JARVIS" || upper == "OKAY JARVIS") {
+            return WakePhraseResult(
+                displayPhrase = "OK Jarvis",
+                encodedLines = listOf(
+                    "▁O K ▁JA R VI S @OK_JARVIS",
+                    "▁OKAY ▁JA R VI S @OK_JARVIS",
+                ),
             )
         }
 
@@ -115,10 +130,19 @@ class WakePhraseTokenizer(
     companion object {
         private const val NEG_INF = -1e18
 
-        val PRESET_PHRASES = listOf("Jarvis", "Wake up Jarvis", "Hey Jarvis")
+        val PRESET_PHRASES = listOf("All presets", "Jarvis", "Wake up Jarvis", "Hey Jarvis", "OK Jarvis")
 
-        const val DEFAULT_PHRASE = "Jarvis"
-        const val DEFAULT_ENCODED_SPEC = "▁JA R VI S @JARVIS/▁JA R V IS @JARVIS"
+        val ALL_PRESET_LINES = listOf(
+            "▁JA R VI S @JARVIS",
+            "▁JA R V IS @JARVIS",
+            "▁WA KE ▁UP ▁JA R VI S @WAKE_UP_JARVIS",
+            "▁HE Y ▁JA R VI S @HEY_JARVIS",
+            "▁O K ▁JA R VI S @OK_JARVIS",
+            "▁OKAY ▁JA R VI S @OK_JARVIS",
+        )
+
+        const val DEFAULT_PHRASE = "All presets"
+        val DEFAULT_ENCODED_SPEC: String = ALL_PRESET_LINES.joinToString("/")
 
         fun fromTsv(tsv: String): WakePhraseTokenizer {
             val map = HashMap<String, Float>(512)

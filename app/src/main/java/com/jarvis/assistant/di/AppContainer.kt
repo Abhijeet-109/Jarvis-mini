@@ -14,6 +14,7 @@ import com.jarvis.assistant.data.local.KeystoreCartesiaConfigStore
 import com.jarvis.assistant.data.local.RoomHistoryRepository
 import com.jarvis.assistant.data.remote.HttpJarvisBackendClient
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.reminders.TaskReminderScheduler
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
 import com.jarvis.assistant.voice.stt.AndroidSpeechToTextEngine
@@ -49,6 +50,7 @@ class AppContainer(
     },
     val backendConfigStore: BackendConfigStore? = context?.let { KeystoreBackendConfigStore(it) },
     val backendClient: JarvisBackendClient? = HttpJarvisBackendClient(),
+    val reminderScheduler: TaskReminderScheduler? = context?.let { TaskReminderScheduler(it) },
     val historyRepository: HistoryRepository? = context?.let {
         RoomHistoryRepository(JarvisDatabase.getInstance(it).historyDao())
     },
@@ -91,6 +93,7 @@ class AppContainer(
             backendConfigStore = backendConfigStore,
             backendClient = backendClient,
             cartesiaConfigStore = cartesiaConfigStore,
+            reminderScheduler = reminderScheduler,
             historyRepository = historyRepository,
             isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
         )
