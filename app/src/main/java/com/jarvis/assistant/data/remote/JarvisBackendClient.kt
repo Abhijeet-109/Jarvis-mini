@@ -61,7 +61,7 @@ class HttpJarvisBackendClient : JarvisBackendClient {
                 connection = (URL(trimmedUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15_000
-                    readTimeout = 60_000
+                    readTimeout = 120_000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
@@ -91,6 +91,8 @@ class HttpJarvisBackendClient : JarvisBackendClient {
                         BackendResult.ServerError(code, msg)
                     }
                 }
+            } catch (e: java.net.SocketTimeoutException) {
+                BackendResult.NetworkError("Mini Jarvis took too long to respond (timeout).")
             } catch (e: Exception) {
                 BackendResult.NetworkError(e.message ?: "Unable to reach Jarvis backend.")
             } finally {
