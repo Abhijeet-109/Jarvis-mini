@@ -62,6 +62,8 @@ import com.jarvis.assistant.ui.theme.MutedAsh
 import com.jarvis.assistant.ui.theme.MutedSage
 import com.jarvis.assistant.ui.theme.MutedSignalRed
 import com.jarvis.assistant.ui.theme.ObsidianCanvas
+import com.jarvis.assistant.voice.wakeword.WakePhraseResult
+import com.jarvis.assistant.voice.wakeword.WakePhraseTokenizer
 
 /**
  * Grouped hairline Settings screen with real Phase 3 voice engine state
@@ -76,6 +78,14 @@ fun SettingsScreen(
     onSelectTtsVoice: (String) -> Unit,
     onPreviewTtsVoice: (String) -> Unit,
     onWakeSensitivityChanged: (Float) -> Unit,
+    onValidateWakePhrase: (String) -> WakePhraseResult = {
+        WakePhraseResult(it, listOf(WakePhraseTokenizer.DEFAULT_ENCODED_SPEC))
+    },
+    onSaveWakePhrase: (String) -> WakePhraseResult = {
+        WakePhraseResult(it, listOf(WakePhraseTokenizer.DEFAULT_ENCODED_SPEC))
+    },
+    onTestWakePhrase: (String?) -> Unit = {},
+    onClearWakePhraseTest: () -> Unit = {},
     onAlwaysListeningToggled: (Boolean) -> Unit,
     onBatteryOptimizationClick: () -> Unit,
     onReadDetailsWhenLockedToggled: (Boolean) -> Unit,
@@ -88,6 +98,7 @@ fun SettingsScreen(
     var showAuthDialog by remember { mutableStateOf(false) }
     var showTtsVoiceDialog by remember { mutableStateOf(false) }
     var showRealmeGuideDialog by remember { mutableStateOf(false) }
+    var showWakePhraseDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -143,12 +154,15 @@ fun SettingsScreen(
                 GroupDivider()
                 SettingRow(
                     title = "Wake phrase",
-                    subtitle = "Also responds to \"Wake up Jarvis\"",
+                    subtitle = "Tap to choose a preset, custom phrase, or test",
+                    onClick = {
+                        onClearWakePhraseTest()
+                        showWakePhraseDialog = true
+                    },
                     trailing = {
-                        Text(
-                            text = "Jarvis",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MutedSage,
+                        ValueChevron(
+                            text = state.wakePhrase,
+                            isConfigured = state.wakeWordReady,
                         )
                     },
                 )
@@ -286,7 +300,7 @@ fun SettingsScreen(
                 GroupDivider()
                 SettingRow(
                     title = "Read details when locked",
-                    subtitle = "When off, speaks a private summary while phone is locked",
+                    subtitle = "Off by default: skips reading tasks or finance details while locked",
                     trailing = {
                         Switch(
                             checked = state.readDetailsWhenLocked,
@@ -457,6 +471,130 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAuthDialog = false }) {
+                    Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
+    }
+
+    if (showWakePhraseDialog) {
+        var phraseDraft by remember { mutableStateOf(state.wakePhrase) }
+        val validation = remember(phraseDraft) { onValidateWakePhrase(phraseDraft) }
+        AlertDialog(
+            onDismissRequest = {
+                onClearWakePhraseTest()
+                showWakePhraseDialog = false
+            },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Wake Phrase", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        WakePhraseTokenizer.PRESET_PHRASES.forEach { preset ->
+                            val selected = phraseDraft.trim().equals(preset, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (selected) BurnishedAmber.copy(alpha = 0.16f) else ObsidianCanvas)
+                                    .border(
+                                        1.dp,
+                                        if (selected) BurnishedAmber else HairlineRule,
+                                        RoundedCornerShape(999.dp),
+                                    )
+                                    .clickable {
+                                        phraseDraft = preset
+                                        onClearWakePhraseTest()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = preset,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) AlabasterBone else MutedAsh,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = phraseDraft,
+                        onValueChange = {
+                            phraseDraft = it
+                            if (state.wakePhraseTestStatus != null) onClearWakePhraseTest()
+                        },
+                        label = { Text("Custom phrase (English)") },
+                        singleLine = true,
+                        isError = !validation.isValid,
+                        colors = darkFieldColors(),
+                    )
+
+                    if (!validation.isValid && validation.error != null) {
+                        Text(
+                            text = validation.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSignalRed,
+                        )
+                    } else if (state.wakePhraseTestStatus != null) {
+                        Text(
+                            text = state.wakePhraseTestStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.wakePhraseTestStatus.startsWith("Detected")) {
+                                MutedSage
+                            } else if (state.wakePhraseTesting) {
+                                BurnishedAmber
+                            } else {
+                                MutedAsh
+                            },
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(
+                                1.dp,
+                                if (state.wakePhraseTesting) BurnishedAmber else HairlineRule,
+                                RoundedCornerShape(10.dp),
+                            )
+                            .clickable(enabled = validation.isValid && !state.wakePhraseTesting) {
+                                onTestWakePhrase(phraseDraft)
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (state.wakePhraseTesting) "Listening (6s)..." else "Test phrase",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (validation.isValid) BurnishedAmber else DimSlate,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = validation.isValid,
+                    onClick = {
+                        val saved = onSaveWakePhrase(phraseDraft)
+                        if (saved.isValid) {
+                            onClearWakePhraseTest()
+                            showWakePhraseDialog = false
+                        }
+                    },
+                ) {
+                    Text("Save", color = if (validation.isValid) BurnishedAmber else DimSlate)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onClearWakePhraseTest()
+                    showWakePhraseDialog = false
+                }) {
                     Text("Cancel", color = MutedAsh)
                 }
             },

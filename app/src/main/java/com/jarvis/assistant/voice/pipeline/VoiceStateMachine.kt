@@ -101,7 +101,7 @@ sealed interface VoiceEffect {
     ) : VoiceEffect
 
     companion object {
-        const val DEFAULT_WAKE_ACK = "Go ahead"
+        const val DEFAULT_WAKE_ACK = "At your service, sir."
         const val FOLLOW_UP_WINDOW_MS = 12_000L
     }
 }
@@ -114,7 +114,9 @@ data class VoiceTransition(
 /**
  * Deterministic finite state machine for the Jarvis multi-turn voice pipeline.
  */
-class VoiceStateMachine {
+class VoiceStateMachine(
+    private val wakeAckProvider: () -> String = { WakeGreetingProvider.nextGreeting() },
+) {
 
     fun reduce(
         current: VoicePipelineState,
@@ -197,7 +199,7 @@ class VoiceStateMachine {
                             VoiceEffect.StopWakeWord,
                             VoiceEffect.CancelFollowUpTimer,
                             VoiceEffect.PlayChime(shortMode = false),
-                            VoiceEffect.SpeakWakeAck(VoiceEffect.DEFAULT_WAKE_ACK),
+                            VoiceEffect.SpeakWakeAck(wakeAckProvider()),
                         ),
                     )
                 }

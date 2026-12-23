@@ -32,7 +32,7 @@ class VoiceStateMachineTest {
         assertEquals(VoicePipelineState.WAKE_DETECTED, t2.nextState)
         assertTrue(t2.effects.contains(VoiceEffect.StopWakeWord))
         assertTrue(t2.effects.contains(VoiceEffect.PlayChime(shortMode = false)))
-        assertTrue(t2.effects.contains(VoiceEffect.SpeakWakeAck(VoiceEffect.DEFAULT_WAKE_ACK)))
+        assertTrue(t2.effects.any { it is VoiceEffect.SpeakWakeAck })
         assertFalse(t2.effects.any { it is VoiceEffect.StartStt })
         assertFalse(t2.effects.contains(VoiceEffect.StartWakeWord))
 

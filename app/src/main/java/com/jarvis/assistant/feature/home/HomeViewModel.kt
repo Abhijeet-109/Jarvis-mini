@@ -12,6 +12,7 @@ import com.jarvis.assistant.di.AppContainer
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
+import com.jarvis.assistant.voice.wakeword.WakePhraseResult
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -45,6 +46,14 @@ class HomeViewModel(
     fun previewTtsVoice(voiceId: String) = coordinator.previewTtsVoice(voiceId)
 
     fun updateWakeSensitivity(value: Float) = coordinator.updateWakeSensitivity(value)
+
+    fun validateWakePhrase(phrase: String): WakePhraseResult = coordinator.validateWakePhrase(phrase)
+
+    fun saveWakePhrase(phrase: String): WakePhraseResult = coordinator.saveWakePhrase(phrase)
+
+    fun startPhraseTest(candidatePhrase: String? = null) = coordinator.startPhraseTest(candidatePhrase)
+
+    fun clearPhraseTestStatus() = coordinator.clearPhraseTestStatus()
 
     fun setWakeWordEnabled(enabled: Boolean) = coordinator.setWakeWordEnabled(enabled)
 

@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.core.model.AssistantStatus
@@ -249,13 +250,14 @@ class JarvisListeningService : Service() {
         val text = when {
             userPaused -> "Paused — tap Resume to listen"
             systemPausedReason != null -> systemPausedReason!!
-            state.status == AssistantStatus.WAKE_DETECTED -> "Listening — go ahead"
+            state.status == AssistantStatus.WAKE_DETECTED -> state.wakeGreeting
             state.status == AssistantStatus.LISTENING && state.followUpActive -> "Listening — keep talking"
             state.status == AssistantStatus.LISTENING -> "Listening..."
             state.status == AssistantStatus.PROCESSING -> "Thinking..."
             state.status == AssistantStatus.SPEAKING -> "Speaking..."
-            else -> "Listening for \"Jarvis\""
+            else -> "Listening for \"${state.wakePhrase}\""
         }
+        Log.d(TAG, "Notification -> '$text' (paused=$paused)")
         val notification = JarvisNotificationHelper.buildForegroundNotification(
             context = this,
             statusText = text,
@@ -367,6 +369,7 @@ class JarvisListeningService : Service() {
     }
 
     companion object {
+        private const val TAG = "JarvisSvc"
         const val ACTION_START = "com.jarvis.assistant.action.START"
         const val ACTION_PAUSE = "com.jarvis.assistant.action.PAUSE"
         const val ACTION_RESUME = "com.jarvis.assistant.action.RESUME"

@@ -17,7 +17,7 @@ import kotlin.math.sqrt
 
 /**
  * Offline keyword spotter powered by the official sherpa-onnx Android AAR
- * and the compact 3.3M int8 GigaSpeech Zipformer KWS model (~5.5 MB).
+ * and the standard 3.3M int8 GigaSpeech Zipformer KWS model (~5.5 MB).
  *
  * Strict microphone contract: [stop] joins the audio reader thread and
  * releases [AudioRecord] synchronously before returning, guaranteeing the mic
@@ -36,6 +36,16 @@ class SherpaOnnxWakeWordEngine(
     private var workerThread: Thread? = null
     private var audioRecord: AudioRecord? = null
 
+    private val tokenizer: WakePhraseTokenizer by lazy {
+        runCatching {
+            appContext.assets.open("$MODEL_DIR/bpe_vocab.tsv").bufferedReader().use {
+                WakePhraseTokenizer.fromTsv(it.readText())
+            }
+        }.getOrElse {
+            WakePhraseTokenizer(emptyMap())
+        }
+    }
+
     override val displayName: String = "sherpa-onnx offline"
 
     override val isAvailable: Boolean = runCatching {
@@ -45,24 +55,43 @@ class SherpaOnnxWakeWordEngine(
     override val isRunning: Boolean
         get() = runningFlag.get()
 
+    override fun validatePhrase(phrase: String): WakePhraseResult =
+        tokenizer.encodePhrase(phrase)
+
     @SuppressLint("MissingPermission")
-    override fun start(sensitivity: Float, onEvent: (WakeWordEvent) -> Unit) {
+    override fun start(
+        sensitivity: Float,
+        keywordsSpec: String,
+        onEvent: (WakeWordEvent) -> Unit,
+    ) {
         stop()
 
         if (!isAvailable) {
+            Log.w(TAG, "Cannot start: KWS model assets missing")
             onEvent(WakeWordEvent.Error("Wake-word model files are missing."))
             return
         }
 
         val clamped = sensitivity.coerceIn(0f, 1f)
+        val tuning = WakeSensitivityConfig.fromSlider(clamped)
+        val activeSpec = keywordsSpec.ifBlank { WakePhraseTokenizer.DEFAULT_ENCODED_SPEC }
         runningFlag.set(true)
 
         val thread = Thread({
             var stream: OnlineStream? = null
             var recorder: AudioRecord? = null
             try {
+                Log.d(
+                    TAG,
+                    "Starting KWS sens=%.2f score=%.2f thr=%.2f spec=%s".format(
+                        tuning.sensitivity,
+                        tuning.keywordsScore,
+                        tuning.keywordsThreshold,
+                        activeSpec,
+                    ),
+                )
                 val engine = ensureSpotter(clamped)
-                stream = engine.createStream()
+                stream = engine.createStream(activeSpec)
 
                 val minBuffer = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
@@ -77,6 +106,7 @@ class SherpaOnnxWakeWordEngine(
                 val bufferBytes = maxOf(minBuffer, CHUNK_SAMPLES * 2 * 4)
                 val activeRecorder = createAudioRecord(bufferBytes)
                 if (activeRecorder == null || activeRecorder.state != AudioRecord.STATE_INITIALIZED) {
+                    Log.w(TAG, "AudioRecord failed to initialize")
                     onEvent(WakeWordEvent.Error("Could not open microphone for wake-word detection."))
                     return@Thread
                 }
@@ -86,6 +116,7 @@ class SherpaOnnxWakeWordEngine(
                     audioRecord = activeRecorder
                 }
                 activeRecorder.startRecording()
+                Log.d(TAG, "KWS AudioRecord active")
 
                 val shortBuffer = ShortArray(CHUNK_SAMPLES)
                 val floatBuffer = FloatArray(CHUNK_SAMPLES)
@@ -95,6 +126,7 @@ class SherpaOnnxWakeWordEngine(
                     val read = activeRecorder.read(shortBuffer, 0, shortBuffer.size)
                     if (read < 0) {
                         if (runningFlag.get()) {
+                            Log.w(TAG, "AudioRecord read error: $read")
                             onEvent(WakeWordEvent.Error("Microphone read failed ($read)."))
                         }
                         break
@@ -123,13 +155,12 @@ class SherpaOnnxWakeWordEngine(
                         val result = engine.getResult(stream)
                         if (result.keyword.isNotBlank()) {
                             val detectedKeyword = result.keyword.trim()
-                            Log.d(TAG, "Wake keyword detected: $detectedKeyword")
+                            Log.d(TAG, "Wake keyword detected: $detectedKeyword (rms=%.3f)".format(rms))
                             engine.reset(stream)
 
-                            // Briefly sample trailing energy to detect "Jarvis, <command>" in one breath.
                             val continued = sampleContinuedSpeech(activeRecorder, shortBuffer)
+                            Log.d(TAG, "One-breath continuedSpeech=$continued; releasing mic")
 
-                            // Release AudioRecord BEFORE delivering Detected so mic is strictly free.
                             runningFlag.set(false)
                             releaseRecorder(activeRecorder)
                             recorder = null
@@ -149,6 +180,7 @@ class SherpaOnnxWakeWordEngine(
                 }
             } catch (t: Throwable) {
                 if (runningFlag.get()) {
+                    Log.e(TAG, "KWS loop failed", t)
                     onEvent(WakeWordEvent.Error(t.message ?: "Wake-word engine failed."))
                 }
             } finally {
@@ -160,6 +192,7 @@ class SherpaOnnxWakeWordEngine(
                     }
                 }
                 runCatching { stream?.release() }
+                Log.d(TAG, "KWS thread stopped & mic released")
             }
         }, "jarvis-kws-thread")
 
@@ -170,7 +203,7 @@ class SherpaOnnxWakeWordEngine(
     }
 
     override fun stop() {
-        runningFlag.set(false)
+        val wasRunning = runningFlag.getAndSet(false)
         val threadToJoin: Thread?
         val recorderToStop: AudioRecord?
         synchronized(stateLock) {
@@ -188,20 +221,19 @@ class SherpaOnnxWakeWordEngine(
                 audioRecord = null
             }
         }
+        if (wasRunning) {
+            Log.d(TAG, "KWS stop() completed")
+        }
     }
 
     override fun updateSensitivity(sensitivity: Float) {
         val clamped = sensitivity.coerceIn(0f, 1f)
-        if (kotlin.math.abs(clamped - activeSensitivity) < 0.01f) return
-        val wasRunning = runningFlag.get()
-        if (!wasRunning) {
-            synchronized(stateLock) {
-                activeSensitivity = clamped
-                runCatching { spotter?.release() }
-                spotter = null
-            }
+        synchronized(stateLock) {
+            activeSensitivity = clamped
+            runCatching { spotter?.release() }
+            spotter = null
         }
-        // If running, the caller restarts with the new sensitivity so thread safety stays strict.
+        Log.d(TAG, "Sensitivity invalidated spotter; new=%.2f".format(clamped))
     }
 
     override fun release() {
@@ -215,7 +247,7 @@ class SherpaOnnxWakeWordEngine(
     private fun ensureSpotter(sensitivity: Float): KeywordSpotter {
         synchronized(stateLock) {
             val existing = spotter
-            if (existing != null && kotlin.math.abs(sensitivity - activeSensitivity) < 0.01f) {
+            if (existing != null && kotlin.math.abs(sensitivity - activeSensitivity) < 0.005f) {
                 return existing
             }
             runCatching { existing?.release() }
@@ -306,10 +338,8 @@ class SherpaOnnxWakeWordEngine(
         const val TAG = "JarvisKWS"
         const val MODEL_DIR = "sherpa-kws"
         const val SAMPLE_RATE = 16_000
-        // 80 ms chunks keep KWS latency responsive with low CPU overhead.
         const val CHUNK_SAMPLES = 1_280
         const val LEVEL_EMIT_INTERVAL_NS = 70_000_000L
-        // 3 chunks = 240 ms window to detect immediate follow-on words ("Jarvis, <command>").
         const val CONTINUED_SPEECH_CHUNKS = 3
         const val CONTINUED_SPEECH_RMS_THRESHOLD = 0.032f
     }

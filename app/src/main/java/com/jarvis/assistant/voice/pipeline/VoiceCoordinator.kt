@@ -1,5 +1,6 @@
 package com.jarvis.assistant.voice.pipeline
 
+import android.util.Log
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.core.model.HistoryItem
@@ -13,7 +14,8 @@ import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEvent
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
-import com.jarvis.assistant.voice.wakeword.WakeSensitivityConfig
+import com.jarvis.assistant.voice.wakeword.WakePhraseResult
+import com.jarvis.assistant.voice.wakeword.WakePhraseTokenizer
 import com.jarvis.assistant.voice.wakeword.WakeWordEngine
 import com.jarvis.assistant.voice.wakeword.WakeWordEvent
 import com.jarvis.assistant.voice.wakeword.WakeWordPreferences
@@ -58,6 +60,10 @@ class VoiceCoordinator(
 
     private val initialSensitivity = wakeWordPrefs?.loadSensitivity()
         ?: initialState.wakeSensitivity.coerceIn(0f, 1f)
+    private val initialWakePhrase = wakeWordPrefs?.loadWakePhrase()
+        ?: initialState.wakePhrase
+    private val initialWakeSpec = wakeWordPrefs?.loadWakePhraseSpec()
+        ?: WakePhraseTokenizer.DEFAULT_ENCODED_SPEC
     private val initialAlwaysListening = wakeWordPrefs?.loadAlwaysListening()
         ?: initialState.alwaysListeningEnabled
     private val initialReadWhenLocked = wakeWordPrefs?.loadReadDetailsWhenLocked()
@@ -68,6 +74,7 @@ class VoiceCoordinator(
             wakeWordReady = wakeWordEngine?.isAvailable == true,
             wakeWordLabel = wakeWordEngine?.displayName ?: "Unavailable",
             wakeSensitivity = initialSensitivity,
+            wakePhrase = initialWakePhrase,
             alwaysListeningEnabled = initialAlwaysListening,
             readDetailsWhenLocked = initialReadWhenLocked,
         ),
@@ -76,8 +83,12 @@ class VoiceCoordinator(
 
     private var pipelineState: VoicePipelineState = VoicePipelineState.INACTIVE
     private var wakeModeDesired: Boolean = wakeWordEngine?.isAvailable == true
+    private var activeWakePhraseSpec: String = initialWakeSpec
+    private var wakeRetryCount: Int = 0
     private var backgroundServiceActive: Boolean = false
     private var servicePaused: Boolean = false
+    private var phraseTestJob: Job? = null
+    private var replyTtsSafetyJob: Job? = null
     private var currentConfig: BackendConfig = backendConfigStore?.load() ?: BackendConfig(
         endpointUrl = initialState.backendEndpointUrl,
         headerName = initialState.backendHeaderName,
@@ -234,9 +245,121 @@ class VoiceCoordinator(
         val clamped = value.coerceIn(0f, 1f)
         wakeWordPrefs?.saveSensitivity(clamped)
         _uiState.update { it.copy(wakeSensitivity = clamped) }
+        logD("Sensitivity updated to %.2f".format(clamped))
+        val shouldRestart = pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING && !servicePaused
+        if (shouldRestart) {
+            wakeWordEngine?.stop()
+        }
         wakeWordEngine?.updateSensitivity(clamped)
-        // Restart KWS smoothly if currently listening for the wake word so the new threshold takes effect.
-        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING) {
+        if (shouldRestart) {
+            startWakeWordInternal()
+        }
+    }
+
+    fun validateWakePhrase(phrase: String): WakePhraseResult =
+        wakeWordEngine?.validatePhrase(phrase)
+            ?: WakePhraseResult(phrase, emptyList(), "Wake-word engine unavailable.")
+
+    fun saveWakePhrase(rawPhrase: String): WakePhraseResult {
+        val result = validateWakePhrase(rawPhrase)
+        if (!result.isValid) return result
+        activeWakePhraseSpec = result.sherpaStreamSpec
+        wakeWordPrefs?.saveWakePhrase(result.displayPhrase, result.sherpaStreamSpec)
+        _uiState.update {
+            it.copy(
+                wakePhrase = result.displayPhrase,
+                wakePhraseTestStatus = null,
+            )
+        }
+        logD("Wake phrase updated to '${result.displayPhrase}'")
+        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING && !servicePaused) {
+            wakeWordEngine?.stop()
+            startWakeWordInternal()
+        }
+        return result
+    }
+
+    fun startPhraseTest(candidatePhrase: String? = null) {
+        val engine = wakeWordEngine ?: return
+        if (!engine.isAvailable || !_uiState.value.microphonePermissionGranted) {
+            _uiState.update {
+                it.copy(wakePhraseTestStatus = "Grant microphone permission first.")
+            }
+            return
+        }
+        val phraseToTest = candidatePhrase ?: _uiState.value.wakePhrase
+        val encoded = engine.validatePhrase(phraseToTest)
+        if (!encoded.isValid) {
+            _uiState.update { it.copy(wakePhraseTestStatus = encoded.error) }
+            return
+        }
+
+        phraseTestJob?.cancel()
+        engine.stop()
+        _uiState.update {
+            it.copy(
+                wakePhraseTesting = true,
+                wakePhraseTestStatus = "Listening — say \"${encoded.displayPhrase}\"...",
+            )
+        }
+
+        var matched = false
+        engine.start(_uiState.value.wakeSensitivity, encoded.sherpaStreamSpec) { event ->
+            scope.launch {
+                when (event) {
+                    is WakeWordEvent.Detected -> {
+                        matched = true
+                        phraseTestJob?.cancel()
+                        _uiState.update {
+                            it.copy(
+                                wakePhraseTesting = false,
+                                wakePhraseTestStatus = "Detected \"${encoded.displayPhrase}\"!",
+                            )
+                        }
+                        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING && !servicePaused) {
+                            startWakeWordInternal()
+                        }
+                    }
+                    is WakeWordEvent.Error -> {
+                        matched = true
+                        phraseTestJob?.cancel()
+                        _uiState.update {
+                            it.copy(
+                                wakePhraseTesting = false,
+                                wakePhraseTestStatus = event.message,
+                            )
+                        }
+                    }
+                    is WakeWordEvent.AudioLevel -> Unit
+                }
+            }
+        }
+
+        phraseTestJob = scope.launch {
+            delay(6_000L)
+            if (!matched) {
+                engine.stop()
+                _uiState.update {
+                    it.copy(
+                        wakePhraseTesting = false,
+                        wakePhraseTestStatus = "Not detected — speak closer or raise sensitivity.",
+                    )
+                }
+                if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING && !servicePaused) {
+                    startWakeWordInternal()
+                }
+            }
+        }
+    }
+
+    fun clearPhraseTestStatus() {
+        phraseTestJob?.cancel()
+        phraseTestJob = null
+        val wasTesting = _uiState.value.wakePhraseTesting
+        _uiState.update {
+            it.copy(wakePhraseTesting = false, wakePhraseTestStatus = null)
+        }
+        if (wasTesting && pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING && !servicePaused) {
             wakeWordEngine?.stop()
             startWakeWordInternal()
         }
@@ -528,6 +651,7 @@ class VoiceCoordinator(
             lastQuery = lastQuery,
         )
         pipelineState = transition.nextState
+        logD("State -> ${transition.nextState} (event=${event::class.simpleName})")
         applyPipelineUiState(transition.nextState, event)
         transition.effects.forEach(::executeEffect)
     }
@@ -561,7 +685,7 @@ class VoiceCoordinator(
                     followUpActive = false,
                     audioLevel = 0f,
                     liveTranscript = "",
-                    statusMessage = "Waiting for \"Jarvis\" · tap anytime to speak",
+                    statusMessage = "Waiting for \"${current.wakePhrase}\" · tap anytime to speak",
                 )
                 VoicePipelineState.WAKE_DETECTED -> current.copy(
                     status = AssistantStatus.WAKE_DETECTED,
@@ -570,7 +694,7 @@ class VoiceCoordinator(
                     audioLevel = 0.28f,
                     liveTranscript = "",
                     noticeBanner = null,
-                    statusMessage = VoiceEffect.DEFAULT_WAKE_ACK,
+                    statusMessage = current.wakeGreeting,
                 )
                 VoicePipelineState.LISTENING -> current.copy(
                     status = AssistantStatus.LISTENING,
@@ -621,12 +745,14 @@ class VoiceCoordinator(
                 }
             }
             is VoiceEffect.SpeakWakeAck -> {
+                _uiState.update { it.copy(wakeGreeting = effect.text, statusMessage = effect.text) }
                 val previousChime = activeFlowJob
                 activeFlowJob = scope.launch {
                     previousChime?.join()
                     val tts = ttsEngine
                     if (tts != null && tts.isReady.value) {
                         var completed = false
+                        logD("Speaking wake greeting: '${effect.text}'")
                         tts.speak(effect.text) {
                             if (!completed) {
                                 completed = true
@@ -637,9 +763,10 @@ class VoiceCoordinator(
                             }
                         }
                         // Safety fallback in case OEM TTS drops its completion callback.
-                        delay(2_200L)
+                        delay(2_600L)
                         if (!completed) {
                             completed = true
+                            logW("Wake ack TTS timed out; advancing to STT")
                             tts.stop()
                             dispatch(VoiceEvent.WakeAckFinished)
                         }
@@ -739,15 +866,16 @@ class VoiceCoordinator(
     }
 
     private fun startWakeWordInternal() {
-        if (transientWarningActive || servicePaused) return
+        if (transientWarningActive || servicePaused || _uiState.value.wakePhraseTesting) return
         val engine = wakeWordEngine ?: return
         if (!engine.isAvailable || !_uiState.value.microphonePermissionGranted) return
 
         val sensitivity = _uiState.value.wakeSensitivity
-        engine.start(sensitivity) { event ->
+        engine.start(sensitivity, activeWakePhraseSpec) { event ->
             scope.launch {
                 when (event) {
                     is WakeWordEvent.Detected -> {
+                        wakeRetryCount = 0
                         dispatch(
                             VoiceEvent.WakeDetected(
                                 keyword = event.keyword,
@@ -763,6 +891,17 @@ class VoiceCoordinator(
                         }
                     }
                     is WakeWordEvent.Error -> {
+                        logW("Wake error: ${event.message} (retry=$wakeRetryCount)")
+                        if (wakeRetryCount < 1 &&
+                            pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING &&
+                            !servicePaused
+                        ) {
+                            wakeRetryCount++
+                            delay(400L)
+                            startWakeWordInternal()
+                            return@launch
+                        }
+                        wakeRetryCount = 0
                         _uiState.update {
                             it.copy(
                                 wakeWordEnabled = false,
@@ -932,10 +1071,27 @@ class VoiceCoordinator(
             allowDetailsWhenLocked = _uiState.value.readDetailsWhenLocked,
         )
         startSpeakingCadence()
+        var completed = false
+        replyTtsSafetyJob?.cancel()
+        val safetyTimeoutMs = maxOf(8_000L, textToSpeak.length * 95L)
+        replyTtsSafetyJob = scope.launch {
+            delay(safetyTimeoutMs)
+            if (!completed) {
+                completed = true
+                logW("Reply TTS completion callback timed out; resuming wake/follow-up")
+                stopSpeakingCadence()
+                tts.stop()
+                dispatch(VoiceEvent.TtsFinished)
+            }
+        }
+        logD("Speaking reply (len=${textToSpeak.length}, locked=${isDeviceLockedProvider()})")
         tts.speak(textToSpeak) {
+            if (completed) return@speak
+            completed = true
+            replyTtsSafetyJob?.cancel()
+            replyTtsSafetyJob = null
             stopSpeakingCadence()
             scope.launch {
-                // Brief echo decay guard before opening follow-up mic or restarting wake word.
                 delay(postTtsGuardDelayMs)
                 dispatch(VoiceEvent.TtsFinished)
             }
@@ -992,6 +1148,10 @@ class VoiceCoordinator(
     }
 
     private fun stopAllSideEffects() {
+        phraseTestJob?.cancel()
+        phraseTestJob = null
+        replyTtsSafetyJob?.cancel()
+        replyTtsSafetyJob = null
         followUpTimerJob?.cancel()
         followUpTimerJob = null
         activeFlowJob?.cancel()
@@ -1004,7 +1164,16 @@ class VoiceCoordinator(
         ttsEngine?.stop()
     }
 
+    private fun logD(msg: String) {
+        runCatching { Log.d(TAG, msg) }
+    }
+
+    private fun logW(msg: String) {
+        runCatching { Log.w(TAG, msg) }
+    }
+
     companion object {
+        private const val TAG = "JarvisVoice"
         const val POST_WAKE_ACK_GUARD_MS = 120L
         const val POST_TTS_ECHO_GUARD_MS = 280L
         const val POST_MIC_RELEASE_SETTLE_MS = 80L

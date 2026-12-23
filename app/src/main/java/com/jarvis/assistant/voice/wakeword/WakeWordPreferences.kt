@@ -18,6 +18,23 @@ class WakeWordPreferences(context: Context) {
             .apply()
     }
 
+    fun loadWakePhrase(): String =
+        prefs.getString(KEY_WAKE_PHRASE, WakePhraseTokenizer.DEFAULT_PHRASE)
+            ?.takeIf { it.isNotBlank() }
+            ?: WakePhraseTokenizer.DEFAULT_PHRASE
+
+    fun loadWakePhraseSpec(): String =
+        prefs.getString(KEY_WAKE_PHRASE_SPEC, WakePhraseTokenizer.DEFAULT_ENCODED_SPEC)
+            ?.takeIf { it.isNotBlank() }
+            ?: WakePhraseTokenizer.DEFAULT_ENCODED_SPEC
+
+    fun saveWakePhrase(displayPhrase: String, encodedSpec: String) {
+        prefs.edit()
+            .putString(KEY_WAKE_PHRASE, displayPhrase.trim())
+            .putString(KEY_WAKE_PHRASE_SPEC, encodedSpec.trim())
+            .apply()
+    }
+
     fun loadAlwaysListening(): Boolean =
         prefs.getBoolean(KEY_ALWAYS_LISTENING, false)
 
@@ -39,6 +56,8 @@ class WakeWordPreferences(context: Context) {
     private companion object {
         const val PREFS_NAME = "jarvis_wake_prefs"
         const val KEY_SENSITIVITY = "wake_sensitivity"
+        const val KEY_WAKE_PHRASE = "wake_phrase_display"
+        const val KEY_WAKE_PHRASE_SPEC = "wake_phrase_spec"
         const val KEY_ALWAYS_LISTENING = "always_listening_enabled"
         const val KEY_READ_WHEN_LOCKED = "read_details_when_locked"
     }

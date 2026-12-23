@@ -58,12 +58,21 @@ interface WakeWordEngine {
     val isAvailable: Boolean
     val isRunning: Boolean
 
-    fun start(sensitivity: Float, onEvent: (WakeWordEvent) -> Unit)
+    fun start(
+        sensitivity: Float,
+        keywordsSpec: String = WakePhraseTokenizer.DEFAULT_ENCODED_SPEC,
+        onEvent: (WakeWordEvent) -> Unit,
+    )
 
     /** Stops capture and releases the microphone synchronously before returning. */
     fun stop()
 
     fun updateSensitivity(sensitivity: Float)
+
+    fun validatePhrase(phrase: String): WakePhraseResult = WakePhraseResult(
+        displayPhrase = phrase,
+        encodedLines = listOf(WakePhraseTokenizer.DEFAULT_ENCODED_SPEC),
+    )
 
     fun release()
 }

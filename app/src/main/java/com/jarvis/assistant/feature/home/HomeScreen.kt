@@ -181,8 +181,9 @@ fun HomeScreen(
                 AssistantStatus.IDLE -> IdleCopy(
                     isPreviewMode = state.isPreviewMode,
                     wakeWordEnabled = state.wakeWordEnabled,
+                    wakePhrase = state.wakePhrase,
                 )
-                AssistantStatus.WAKE_DETECTED -> WakeDetectedCopy()
+                AssistantStatus.WAKE_DETECTED -> WakeDetectedCopy(greeting = state.wakeGreeting)
                 AssistantStatus.LISTENING -> ListeningCopy(
                     transcript = state.liveTranscript,
                     audioLevel = state.audioLevel,
@@ -457,11 +458,12 @@ private fun InactiveCopy(message: String) {
 private fun IdleCopy(
     isPreviewMode: Boolean,
     wakeWordEnabled: Boolean,
+    wakePhrase: String = "Jarvis",
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = if (isPreviewMode || wakeWordEnabled) {
-                "Waiting for \u201CJarvis\u201D"
+                "Waiting for \u201C$wakePhrase\u201D"
             } else {
                 "Ready to listen"
             },
@@ -482,7 +484,7 @@ private fun IdleCopy(
 }
 
 @Composable
-private fun WakeDetectedCopy() {
+private fun WakeDetectedCopy(greeting: String = "At your service, sir.") {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = "WAKING",
@@ -491,7 +493,7 @@ private fun WakeDetectedCopy() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Go ahead",
+            text = greeting,
             style = MaterialTheme.typography.headlineSmall,
             color = AlabasterBone,
         )
