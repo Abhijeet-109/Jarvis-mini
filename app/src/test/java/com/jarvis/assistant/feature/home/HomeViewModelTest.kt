@@ -10,6 +10,7 @@ import com.jarvis.assistant.di.AppContainer
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEvent
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
+import com.jarvis.assistant.voice.tts.TtsVoiceOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -182,6 +183,7 @@ private class FakeTtsEngine(ready: Boolean) : TextToSpeechEngine {
     override val isReady: StateFlow<Boolean> = MutableStateFlow(ready)
     private val speakingFlow = MutableStateFlow(false)
     override val isSpeaking: StateFlow<Boolean> = speakingFlow
+    override val availableVoices: StateFlow<List<TtsVoiceOption>> = MutableStateFlow(emptyList())
     var lastSpoken: String = ""
     private var onDoneCallback: (() -> Unit)? = null
     override fun speak(text: String, onDone: () -> Unit) {
@@ -189,6 +191,8 @@ private class FakeTtsEngine(ready: Boolean) : TextToSpeechEngine {
         speakingFlow.value = true
         onDoneCallback = onDone
     }
+    override fun selectVoice(voiceId: String) = Unit
+    override fun previewVoice(voiceId: String) = Unit
     fun completeSpeech() {
         speakingFlow.value = false
         val done = onDoneCallback

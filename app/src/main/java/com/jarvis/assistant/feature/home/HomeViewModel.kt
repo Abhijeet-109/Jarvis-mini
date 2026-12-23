@@ -62,6 +62,32 @@ class HomeViewModel(
                     }
                 }
             }
+            viewModelScope.launch {
+                engine.availableVoices.collect { voices ->
+                    _uiState.update {
+                        it.copy(
+                            availableTtsVoices = voices,
+                            ttsEngineLabel = engine.displayName,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun selectTtsVoice(voiceId: String) {
+        val engine = ttsEngine ?: return
+        engine.selectVoice(voiceId)
+        _uiState.update { it.copy(ttsEngineLabel = engine.displayName) }
+    }
+
+    fun previewTtsVoice(voiceId: String) {
+        ttsEngine?.previewVoice(voiceId)
+    }
+
+    fun onVoiceInputSettingsUnavailable() {
+        _uiState.update {
+            it.copy(noticeBanner = "Voice input settings are not available on this device.")
         }
     }
 

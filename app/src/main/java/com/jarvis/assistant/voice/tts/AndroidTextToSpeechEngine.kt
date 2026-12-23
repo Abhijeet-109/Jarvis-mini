@@ -15,18 +15,20 @@ import java.util.UUID
 /**
  * Phase 3 baseline TTS engine backed by Android's built-in [TextToSpeech].
  *
- * Automatically selects the highest-quality calm English voice available on the
- * device (preferring British English en-GB for a refined Jarvis tone, then en-IN / en-US)
- * with gentler rate and pitch so it sounds less robotic than the default voice.
+ * Cleans markdown/timestamps for speech only (leaving on-screen text intact),
+ * prefers en-GB male voices over quality differences, and persists user selection.
  */
 class AndroidTextToSpeechEngine(
     context: Context,
 ) : TextToSpeechEngine {
 
     private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var initFailed = false
+    private var installedEnglishVoices: List<Voice> = emptyList()
+    private var selectedVoiceId: String? = null
     private var selectedVoiceLabel: String? = null
     private var pendingOnDone: (() -> Unit)? = null
 
@@ -35,6 +37,9 @@ class AndroidTextToSpeechEngine(
 
     private val _isSpeaking = MutableStateFlow(false)
     override val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
+
+    private val _availableVoices = MutableStateFlow<List<TtsVoiceOption>>(emptyList())
+    override val availableVoices: StateFlow<List<TtsVoiceOption>> = _availableVoices.asStateFlow()
 
     override val displayName: String
         get() = when {
@@ -49,9 +54,14 @@ class AndroidTextToSpeechEngine(
                 if (status == TextToSpeech.SUCCESS) {
                     val engine = tts
                     if (engine != null) {
-                        val chosen = pickBestEnglishVoice(engine)
+                        installedEnglishVoices = loadEnglishVoices(engine)
+                        val savedId = prefs.getString(KEY_SELECTED_VOICE, null)
+                        val savedVoice = installedEnglishVoices.firstOrNull { it.name == savedId }
+                        val chosen = savedVoice ?: pickBestEnglishVoice(installedEnglishVoices)
+
                         if (chosen != null) {
                             engine.voice = chosen
+                            selectedVoiceId = chosen.name
                             selectedVoiceLabel = formatVoiceLabel(chosen)
                         } else {
                             val langResult = engine.setLanguage(Locale.UK)
@@ -62,7 +72,8 @@ class AndroidTextToSpeechEngine(
                             }
                             selectedVoiceLabel = "Android built-in"
                         }
-                        // Slightly slower, deeper delivery sounds calmer and less synthetic.
+
+                        publishVoiceOptions()
                         engine.setSpeechRate(0.94f)
                         engine.setPitch(0.92f)
                         engine.setOnUtteranceProgressListener(progressListener)
@@ -76,36 +87,34 @@ class AndroidTextToSpeechEngine(
         }
     }
 
-    private fun pickBestEnglishVoice(engine: TextToSpeech): Voice? {
+    private fun loadEnglishVoices(engine: TextToSpeech): List<Voice> {
         val voices = runCatching { engine.voices }.getOrNull().orEmpty()
-        if (voices.isEmpty()) return null
-
-        val english = voices.filter { voice ->
-            voice.locale.language.equals("en", ignoreCase = true) &&
-                (voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true)
-        }
-        if (english.isEmpty()) return null
-
-        return english.maxByOrNull { voice ->
-            var score = 0
-            // Prefer highest synthesis quality first.
-            score += voice.quality * 10
-            // Prefer local neural voices when available so replies work offline.
-            if (!voice.isNetworkConnectionRequired) score += 250
-            // Prefer refined British English, then Indian/US English.
-            val tag = voice.locale.toLanguageTag().lowercase(Locale.ROOT)
-            score += when {
-                tag.startsWith("en-gb") -> 120
-                tag.startsWith("en-in") -> 80
-                tag.startsWith("en-us") -> 70
-                else -> 40
+        return voices
+            .filter { voice ->
+                voice.locale.language.equals("en", ignoreCase = true) &&
+                    (voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true)
             }
-            // Google TTS commonly marks male-timbre voices in name hints (rjs/gbb/gbd/etc.).
-            val lower = voice.name.lowercase(Locale.ROOT)
-            if (lower.contains("male") || lower.contains("rjs") || lower.contains("gbd") || lower.contains("gbb")) {
-                score += 60
+            .sortedByDescending { voice ->
+                TtsVoiceRanker.score(
+                    name = voice.name,
+                    localeTag = voice.locale.toLanguageTag(),
+                    quality = voice.quality,
+                    isNetworkConnectionRequired = voice.isNetworkConnectionRequired,
+                )
             }
-            score
+    }
+
+    private fun pickBestEnglishVoice(voices: List<Voice>): Voice? = voices.firstOrNull()
+
+    private fun publishVoiceOptions() {
+        _availableVoices.value = installedEnglishVoices.map { voice ->
+            TtsVoiceOption(
+                id = voice.name,
+                label = formatPickerLabel(voice),
+                localeTag = voice.locale.toLanguageTag(),
+                isHighQuality = voice.quality >= Voice.QUALITY_HIGH,
+                isSelected = voice.name == selectedVoiceId,
+            )
         }
     }
 
@@ -115,9 +124,24 @@ class AndroidTextToSpeechEngine(
         return "Android $locale ($quality)"
     }
 
+    private fun formatPickerLabel(voice: Voice): String {
+        val locale = voice.locale.toLanguageTag()
+        val genderHint = when {
+            TtsVoiceRanker.isMaleVoiceName(voice.name) -> "Male"
+            TtsVoiceRanker.isFemaleVoiceName(voice.name) -> "Female"
+            else -> "Voice"
+        }
+        val mode = if (voice.isNetworkConnectionRequired) "Online" else "Offline"
+        val shortName = voice.name
+            .substringAfterLast("-x-", voice.name)
+            .substringBefore("-local")
+            .substringBefore("-network")
+        return "$locale · $genderHint ($shortName) · $mode"
+    }
+
     override fun speak(text: String, onDone: () -> Unit) {
-        val clean = text.trim()
-        if (clean.isEmpty()) {
+        val spoken = SpeechTextCleaner.cleanForSpeech(text)
+        if (spoken.isEmpty()) {
             onDone()
             return
         }
@@ -130,9 +154,14 @@ class AndroidTextToSpeechEngine(
                 return@post
             }
 
+            // Re-apply selected voice in case a preview temporarily switched it.
+            installedEnglishVoices.firstOrNull { it.name == selectedVoiceId }?.let {
+                engine.voice = it
+            }
+
             pendingOnDone = onDone
             val utteranceId = UUID.randomUUID().toString()
-            val result = engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            val result = engine.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
             if (result != TextToSpeech.SUCCESS) {
                 pendingOnDone = null
                 _isSpeaking.value = false
@@ -140,6 +169,30 @@ class AndroidTextToSpeechEngine(
             } else {
                 _isSpeaking.value = true
             }
+        }
+    }
+
+    override fun selectVoice(voiceId: String) {
+        mainHandler.post {
+            val engine = tts ?: return@post
+            val voice = installedEnglishVoices.firstOrNull { it.name == voiceId } ?: return@post
+            engine.voice = voice
+            selectedVoiceId = voice.name
+            selectedVoiceLabel = formatVoiceLabel(voice)
+            prefs.edit().putString(KEY_SELECTED_VOICE, voice.name).apply()
+            publishVoiceOptions()
+        }
+    }
+
+    override fun previewVoice(voiceId: String) {
+        mainHandler.post {
+            val engine = tts ?: return@post
+            if (!_isReady.value) return@post
+            val voice = installedEnglishVoices.firstOrNull { it.name == voiceId } ?: return@post
+            engine.voice = voice
+            pendingOnDone = null
+            val utteranceId = UUID.randomUUID().toString()
+            engine.speak(PREVIEW_PHRASE, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         }
     }
 
@@ -186,5 +239,11 @@ class AndroidTextToSpeechEngine(
         override fun onError(utteranceId: String?, errorCode: Int) {
             onDone(utteranceId)
         }
+    }
+
+    private companion object {
+        const val PREFS_NAME = "jarvis_tts_prefs"
+        const val KEY_SELECTED_VOICE = "selected_voice_id"
+        const val PREVIEW_PHRASE = "Good evening, sir. All systems are ready."
     }
 }

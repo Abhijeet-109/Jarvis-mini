@@ -57,10 +57,10 @@ fun JarvisTopBar(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "jarvis",
+                text = "J.A.R.V.I.S",
                 fontFamily = SpaceGrotesk,
-                fontSize = 21.sp,
-                letterSpacing = (-0.4).sp,
+                fontSize = 20.sp,
+                letterSpacing = 1.4.sp,
                 color = if (status == AssistantStatus.INACTIVE) MutedAsh else AlabasterBone,
             )
             Spacer(modifier = Modifier.width(10.dp))

@@ -12,11 +12,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -33,13 +38,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.core.model.AssistantState
-import com.jarvis.assistant.ui.components.AcousticSwitchTrack
 import com.jarvis.assistant.ui.components.ChevronRightIcon
 import com.jarvis.assistant.ui.components.InlineStatusStrip
 import com.jarvis.assistant.ui.components.JarvisSubTopBar
@@ -63,6 +68,9 @@ fun SettingsScreen(
     state: AssistantState,
     onBackClick: () -> Unit,
     onPermissionRowClick: () -> Unit,
+    onSttRowClick: () -> Unit,
+    onSelectTtsVoice: (String) -> Unit,
+    onPreviewTtsVoice: (String) -> Unit,
     onSaveBackendConfig: (endpointUrl: String, headerName: String, authToken: String?) -> Unit,
     onTestConnectionClick: () -> Unit,
     onDismissNotice: () -> Unit,
@@ -70,6 +78,7 @@ fun SettingsScreen(
 ) {
     var showEndpointDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
+    var showTtsVoiceDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -101,22 +110,37 @@ fun SettingsScreen(
             SettingsGroup {
                 SettingRow(
                     title = "Always-listening mode",
-                    subtitle = "Planned for Phase 4 foreground service",
-                    trailing = { AcousticSwitchTrack(checked = false) },
+                    enabled = false,
+                    trailing = {
+                        Text(
+                            text = "Coming soon",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = DimSlate,
+                        )
+                    },
                 )
                 GroupDivider()
                 SettingRow(
                     title = "Wake phrase",
+                    enabled = false,
                     trailing = {
-                        ValueChevron(text = "\u201CJarvis\u201D", isConfigured = false)
+                        Text(
+                            text = "Coming soon",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = DimSlate,
+                        )
                     },
                 )
                 GroupDivider()
                 SettingRow(
                     title = "Battery optimization",
-                    subtitle = "Required for reliable background listening on Realme UI",
+                    enabled = false,
                     trailing = {
-                        ValueChevron(text = "Phase 4", isConfigured = false)
+                        Text(
+                            text = "Coming soon",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = DimSlate,
+                        )
                     },
                 )
             }
@@ -137,7 +161,8 @@ fun SettingsScreen(
                 GroupDivider()
                 SettingRow(
                     title = "Speech recognition (STT)",
-                    subtitle = "Swappable baseline (Whisper planned later)",
+                    subtitle = "Tap to open Android voice input settings",
+                    onClick = onSttRowClick,
                     trailing = {
                         ValueChevron(
                             text = state.sttEngineLabel,
@@ -148,7 +173,8 @@ fun SettingsScreen(
                 GroupDivider()
                 SettingRow(
                     title = "Voice output (TTS)",
-                    subtitle = "Swappable baseline (Piper planned later)",
+                    subtitle = "Tap to choose and preview an English voice",
+                    onClick = { showTtsVoiceDialog = true },
                     trailing = {
                         ValueChevron(
                             text = state.ttsEngineLabel,
@@ -317,6 +343,109 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (showTtsVoiceDialog) {
+        var pendingVoiceId by remember(state.availableTtsVoices) {
+            mutableStateOf(
+                state.availableTtsVoices.firstOrNull { it.isSelected }?.id
+                    ?: state.availableTtsVoices.firstOrNull()?.id,
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showTtsVoiceDialog = false },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Voice Output", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                if (state.availableTtsVoices.isEmpty()) {
+                    Text(
+                        text = "No installed English TTS voices were reported by this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAsh,
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(state.availableTtsVoices, key = { it.id }) { voice ->
+                            val isChosen = voice.id == pendingVoiceId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isChosen) BurnishedAmber.copy(alpha = 0.12f) else ObsidianCanvas)
+                                    .border(
+                                        1.dp,
+                                        if (isChosen) BurnishedAmber else HairlineRule,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .clickable { pendingVoiceId = voice.id }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .then(
+                                                if (isChosen) {
+                                                    Modifier.background(BurnishedAmber)
+                                                } else {
+                                                    Modifier.border(1.dp, DimSlate, CircleShape)
+                                                },
+                                            ),
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = voice.label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isChosen) AlabasterBone else MutedAsh,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Text(
+                                    text = "Preview",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = BurnishedAmber,
+                                    modifier = Modifier
+                                        .clickable {
+                                            pendingVoiceId = voice.id
+                                            onPreviewTtsVoice(voice.id)
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pendingVoiceId != null,
+                    onClick = {
+                        pendingVoiceId?.let(onSelectTtsVoice)
+                        showTtsVoiceDialog = false
+                    },
+                ) {
+                    Text("Save", color = if (pendingVoiceId != null) BurnishedAmber else DimSlate)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTtsVoiceDialog = false }) {
+                    Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -361,13 +490,15 @@ private fun GroupDivider() {
 private fun SettingRow(
     title: String,
     subtitle: String? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .alpha(if (enabled) 1f else 0.52f)
+            .then(if (enabled && onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -106,6 +107,9 @@ class MainActivity : ComponentActivity() {
                                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         },
+                        onSttRowClick = ::openVoiceInputSettings,
+                        onSelectTtsVoice = viewModel::selectTtsVoice,
+                        onPreviewTtsVoice = viewModel::previewTtsVoice,
                         onSaveBackendConfig = viewModel::saveBackendConfig,
                         onTestConnectionClick = viewModel::onTestConnectionClick,
                         onDismissNotice = viewModel::onDismissNotice,
@@ -138,5 +142,18 @@ class MainActivity : ComponentActivity() {
             data = Uri.fromParts("package", packageName, null)
         }
         startActivity(intent)
+    }
+
+    private fun openVoiceInputSettings() {
+        val voiceIntent = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+        try {
+            startActivity(voiceIntent)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onVoiceInputSettingsUnavailable()
+            }
+        }
     }
 }

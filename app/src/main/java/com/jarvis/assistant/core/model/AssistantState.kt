@@ -1,6 +1,7 @@
 package com.jarvis.assistant.core.model
 
 import com.jarvis.assistant.data.local.BackendConfig
+import com.jarvis.assistant.voice.tts.TtsVoiceOption
 
 /**
  * Top-level navigation routes (3-route structure per design spec).
@@ -63,6 +64,7 @@ data class AssistantState(
     val sttEngineLabel: String = "Not configured",
     val ttsConfigured: Boolean = false,
     val ttsEngineLabel: String = "Not configured",
+    val availableTtsVoices: List<TtsVoiceOption> = emptyList(),
     val audioLevel: Float = 0f,
     val isPreviewMode: Boolean = false,
     val history: List<HistoryItem> = emptyList(),
