@@ -12,6 +12,10 @@ import com.jarvis.assistant.data.local.CartesiaConfigStore
 import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.reminders.CustomReminderEngine
+import com.jarvis.assistant.reminders.ReminderVoiceAction
+import com.jarvis.assistant.reminders.ReminderVoiceCommandParser
+import com.jarvis.assistant.reminders.TaskReminderChimePlayer
 import com.jarvis.assistant.reminders.TaskReminderScheduler
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
@@ -55,6 +59,7 @@ class VoiceCoordinator(
     private val backendClient: JarvisBackendClient? = null,
     private val cartesiaConfigStore: CartesiaConfigStore? = null,
     private val reminderScheduler: TaskReminderScheduler? = null,
+    private val customReminderEngine: CustomReminderEngine? = null,
     private val historyRepository: HistoryRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val isDeviceLockedProvider: () -> Boolean = { false },
@@ -252,6 +257,19 @@ class VoiceCoordinator(
     fun setReadDetailsWhenLocked(allowed: Boolean) {
         wakeWordPrefs?.saveReadDetailsWhenLocked(allowed)
         _uiState.update { it.copy(readDetailsWhenLocked = allowed) }
+    }
+
+    fun handleCustomReminderFired(title: String, attemptNumber: Int) {
+        val spoken = if (attemptNumber <= 1) {
+            "Reminder sir, please $title."
+        } else {
+            "Second reminder sir, please $title."
+        }
+        _uiState.update { it.copy(activeRemindersCount = customReminderEngine?.activeCount() ?: 0) }
+        scope.launch {
+            TaskReminderChimePlayer.play(urgent = true)
+            speakReminderAlert(spoken, openFollowUp = true)
+        }
     }
 
     /**
@@ -736,6 +754,7 @@ class VoiceCoordinator(
     }
 
     fun release() {
+        customReminderEngine?.stop()
         stopAllSideEffects()
         scope.cancel()
     }
@@ -1062,6 +1081,44 @@ class VoiceCoordinator(
                         }
                     }
                     is SpeechToTextEvent.FinalResult -> {
+                        val activeReminder = customReminderEngine?.activePromptReminder
+                        if (activeReminder != null) {
+                            when (val action = ReminderVoiceCommandParser.parse(event.text, activeReminder.title)) {
+                                is ReminderVoiceAction.MarkDone -> {
+                                    customReminderEngine.markActiveDone()
+                                    _uiState.update {
+                                        it.copy(activeRemindersCount = customReminderEngine.activeCount())
+                                    }
+                                    dispatch(VoiceEvent.SpeechFinal("Mark \"${action.title}\" as done"))
+                                    return@launch
+                                }
+                                is ReminderVoiceAction.Reschedule -> {
+                                    customReminderEngine.rescheduleActive(action.minutesFromNow)
+                                    _uiState.update {
+                                        it.copy(activeRemindersCount = customReminderEngine.activeCount())
+                                    }
+                                    speakReminderAlert(
+                                        "Rescheduled ${action.title} for ${action.minutesFromNow} minutes from now, sir.",
+                                        openFollowUp = false,
+                                    )
+                                    return@launch
+                                }
+                                is ReminderVoiceAction.Cancel -> {
+                                    customReminderEngine.cancelActive()
+                                    _uiState.update {
+                                        it.copy(activeRemindersCount = customReminderEngine.activeCount())
+                                    }
+                                    speakReminderAlert(
+                                        "Reminder cancelled, sir.",
+                                        openFollowUp = false,
+                                    )
+                                    return@launch
+                                }
+                                null -> {
+                                    customReminderEngine.clearActivePrompt()
+                                }
+                            }
+                        }
                         dispatch(VoiceEvent.SpeechFinal(event.text))
                     }
                     is SpeechToTextEvent.Error -> {
@@ -1107,7 +1164,14 @@ class VoiceCoordinator(
         processingJob = scope.launch {
             when (val result = client.sendCommand(currentConfig, text)) {
                 is BackendResult.Success -> {
-                    reminderScheduler?.syncFromReply(result.reply)
+                    if (customReminderEngine != null) {
+                        customReminderEngine.syncFromReply(result.reply)
+                        _uiState.update {
+                            it.copy(activeRemindersCount = customReminderEngine.activeCount())
+                        }
+                    } else {
+                        reminderScheduler?.syncFromReply(result.reply)
+                    }
                     dispatch(
                         VoiceEvent.BackendReply(
                             reply = result.reply,

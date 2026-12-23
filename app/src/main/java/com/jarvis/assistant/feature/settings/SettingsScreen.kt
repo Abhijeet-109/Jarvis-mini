@@ -444,6 +444,22 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(18.dp))
+            SectionEyebrow("APP INFO")
+            SettingsGroup {
+                SettingRow(
+                    title = "J.A.R.V.I.S Version",
+                    subtitle = "Custom reminder alerts active: ${state.activeRemindersCount}",
+                    trailing = {
+                        Text(
+                            text = state.appVersionLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = BurnishedAmber,
+                        )
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
             Text(
                 text = "Your API key is encrypted on-device with Android Keystore and never committed to source control. Commands are sent over HTTPS only when you submit text or finish speaking.",
                 style = MaterialTheme.typography.bodySmall,

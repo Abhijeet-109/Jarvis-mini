@@ -17,14 +17,15 @@ sealed interface ReplySegment {
 }
 
 /**
- * Parses lines shaped like "- title — yyyy-MM-dd HH:mm" into structured [ReplySegment.TaskRow]
- * items while preserving all other text as [ReplySegment.PlainText].
+ * Parses lines shaped like "- title — yyyy-MM-dd HH:mm" (optionally followed by ", sir." or ".")
+ * into structured [ReplySegment.TaskRow] items while preserving all other text as [ReplySegment.PlainText].
  */
 object TaskLineParser {
 
-    // Matches leading bullet (-, *, •), task title, dash separator (—, –, -), and yyyy-MM-dd HH:mm.
+    // Tolerates leading bullet (-, *, •), dash separator (—, –, -), and optional trailing ", sir." / punctuation.
     private val TASK_LINE_REGEX = Regex(
-        """^\s*[-*•]\s+(.+?)\s+[—–-]\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})\s*$""",
+        """^\s*[-*•]\s+(.+?)\s+[—–-]\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})(?:\s*[,.;]?\s*(?:sir)?)?[.!]?\s*$""",
+        RegexOption.IGNORE_CASE,
     )
 
     private val INPUT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)

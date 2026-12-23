@@ -18,8 +18,8 @@ object TaskReminderChimePlayer {
     suspend fun play(urgent: Boolean) = withContext(Dispatchers.IO) {
         val sampleRate = 24_000
         val notes = if (urgent) {
-            // Crisp ascending triad (D5 -> F#5 -> A5) with a gentle repeat echo.
-            listOf(587.33 to 190, 739.99 to 190, 880.00 to 360)
+            // Crisp 1.4-second ascending chime (D5 -> F#5 -> A5 -> D6).
+            listOf(587.33 to 180, 739.99 to 180, 880.00 to 240, 1174.66 to 420)
         } else {
             // Soft heads-up two-note bell (A4 -> E5).
             listOf(440.00 to 180, 659.25 to 300)

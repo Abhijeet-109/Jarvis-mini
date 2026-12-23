@@ -86,5 +86,7 @@ data class AssistantState(
     val availableTtsVoices: List<TtsVoiceOption> = emptyList(),
     val audioLevel: Float = 0f,
     val isPreviewMode: Boolean = false,
+    val appVersionLabel: String = "v2.0.0 (2)",
+    val activeRemindersCount: Int = 0,
     val history: List<HistoryItem> = emptyList(),
 )

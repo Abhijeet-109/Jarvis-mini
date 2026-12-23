@@ -14,6 +14,7 @@ import com.jarvis.assistant.data.local.KeystoreCartesiaConfigStore
 import com.jarvis.assistant.data.local.RoomHistoryRepository
 import com.jarvis.assistant.data.remote.HttpJarvisBackendClient
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.reminders.CustomReminderEngine
 import com.jarvis.assistant.reminders.TaskReminderScheduler
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
@@ -58,7 +59,22 @@ class AppContainer(
     private val initialConfig: BackendConfig = backendConfigStore?.load() ?: BackendConfig()
     private val initialCartesia: CartesiaConfig = cartesiaConfigStore?.load() ?: CartesiaConfig()
 
+    val appVersionLabel: String = context?.let { ctx ->
+        runCatching {
+            val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            "v${pi.versionName} (${pi.longVersionCode})"
+        }.getOrDefault("v2.0.0 (2)")
+    } ?: "v2.0.0 (2)"
+
+    val customReminderEngine: CustomReminderEngine? = context?.let { ctx ->
+        CustomReminderEngine(ctx) { reminder, attempt ->
+            voiceCoordinator.handleCustomReminderFired(reminder.title, attempt)
+        }
+    }
+
     val initialAssistantState: AssistantState = AssistantState(
+        appVersionLabel = appVersionLabel,
+        activeRemindersCount = customReminderEngine?.activeCount() ?: 0,
         sttConfigured = speechToTextEngine?.isAvailable == true,
         sttEngineLabel = speechToTextEngine?.displayName ?: "Not configured",
         ttsEngineLabel = textToSpeechEngine?.displayName ?: "Not configured",
@@ -93,7 +109,8 @@ class AppContainer(
             backendConfigStore = backendConfigStore,
             backendClient = backendClient,
             cartesiaConfigStore = cartesiaConfigStore,
-            reminderScheduler = reminderScheduler,
+            reminderScheduler = null,
+            customReminderEngine = customReminderEngine,
             historyRepository = historyRepository,
             isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
         )
