@@ -7,19 +7,27 @@ import com.jarvis.assistant.data.local.BackendConfigStore
 import com.jarvis.assistant.data.local.KeystoreBackendConfigStore
 import com.jarvis.assistant.data.remote.HttpJarvisBackendClient
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.voice.audio.JarvisChimePlayer
+import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
 import com.jarvis.assistant.voice.stt.AndroidSpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.tts.AndroidTextToSpeechEngine
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
+import com.jarvis.assistant.voice.wakeword.SherpaOnnxWakeWordEngine
+import com.jarvis.assistant.voice.wakeword.WakeWordEngine
+import com.jarvis.assistant.voice.wakeword.WakeWordPreferences
 
 /**
  * Manual dependency container for the app.
  *
- * Holds Phase 3 swappable voice engines and Phase 5 encrypted config + n8n client.
+ * Holds voice engines, encrypted config + n8n client, and the shared [VoiceCoordinator].
  */
 class AppContainer(
     context: Context? = null,
     val isDebugBuild: Boolean = false,
+    val wakeWordEngine: WakeWordEngine? = context?.let { SherpaOnnxWakeWordEngine(it) },
+    val wakeWordPrefs: WakeWordPreferences? = context?.let { WakeWordPreferences(it) },
+    val chimePlayer: JarvisChimePlayer? = context?.let { JarvisChimePlayer() },
     val speechToTextEngine: SpeechToTextEngine? = context?.let { AndroidSpeechToTextEngine(it) },
     val textToSpeechEngine: TextToSpeechEngine? = context?.let { AndroidTextToSpeechEngine(it) },
     val backendConfigStore: BackendConfigStore? = context?.let { KeystoreBackendConfigStore(it) },
@@ -31,6 +39,9 @@ class AppContainer(
         sttConfigured = speechToTextEngine?.isAvailable == true,
         sttEngineLabel = speechToTextEngine?.displayName ?: "Not configured",
         ttsEngineLabel = textToSpeechEngine?.displayName ?: "Not configured",
+        wakeWordReady = wakeWordEngine?.isAvailable == true,
+        wakeWordLabel = wakeWordEngine?.displayName ?: "Unavailable",
+        wakeSensitivity = wakeWordPrefs?.loadSensitivity() ?: 0.5f,
         backendEndpointUrl = initialConfig.endpointUrl,
         backendHeaderName = initialConfig.headerName,
         backendTokenSet = initialConfig.authToken.isNotBlank(),
@@ -38,7 +49,22 @@ class AppContainer(
         backendStatusLabel = if (initialConfig.isConfigured) "Ready" else "Token unset",
     )
 
+    val voiceCoordinator: VoiceCoordinator by lazy {
+        VoiceCoordinator(
+            initialState = initialAssistantState,
+            wakeWordEngine = wakeWordEngine,
+            wakeWordPrefs = wakeWordPrefs,
+            chimePlayer = chimePlayer,
+            sttEngine = speechToTextEngine,
+            ttsEngine = textToSpeechEngine,
+            backendConfigStore = backendConfigStore,
+            backendClient = backendClient,
+        )
+    }
+
     fun release() {
+        voiceCoordinator.release()
+        wakeWordEngine?.release()
         speechToTextEngine?.destroy()
         textToSpeechEngine?.shutdown()
     }

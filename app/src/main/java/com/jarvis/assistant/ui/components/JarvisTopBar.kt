@@ -45,7 +45,9 @@ fun JarvisTopBar(
     onDismissActive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isActiveOverlay = status == AssistantStatus.LISTENING || status == AssistantStatus.PROCESSING
+    val isActiveOverlay = status == AssistantStatus.WAKE_DETECTED ||
+        status == AssistantStatus.LISTENING ||
+        status == AssistantStatus.PROCESSING
 
     Row(
         modifier = modifier
@@ -155,6 +157,24 @@ private fun StatusChip(status: AssistantStatus) {
                     text = "mic off",
                     style = MaterialTheme.typography.labelMedium,
                     color = DimSlate,
+                )
+            }
+        }
+        AssistantStatus.WAKE_DETECTED -> {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(AnodizedSurface)
+                    .border(1.dp, BurnishedAmber, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusDot(color = BurnishedAmber, filled = true)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "WAKE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BurnishedAmber,
                 )
             }
         }

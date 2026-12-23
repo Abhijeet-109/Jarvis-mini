@@ -15,6 +15,10 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -71,6 +75,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Offline keyword spotting (official k2-fsa/sherpa-onnx v2.0.4 static-link AAR)
+    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
 
     // Local unit tests
     testImplementation(libs.junit)

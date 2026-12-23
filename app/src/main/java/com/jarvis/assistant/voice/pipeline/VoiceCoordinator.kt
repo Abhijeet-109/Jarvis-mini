@@ -1,0 +1,851 @@
+package com.jarvis.assistant.voice.pipeline
+
+import com.jarvis.assistant.core.model.AssistantState
+import com.jarvis.assistant.core.model.AssistantStatus
+import com.jarvis.assistant.core.model.HistoryItem
+import com.jarvis.assistant.core.model.JarvisRoute
+import com.jarvis.assistant.data.local.BackendConfig
+import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.remote.BackendResult
+import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.voice.audio.JarvisChimePlayer
+import com.jarvis.assistant.voice.stt.SpeechToTextEngine
+import com.jarvis.assistant.voice.stt.SpeechToTextEvent
+import com.jarvis.assistant.voice.tts.TextToSpeechEngine
+import com.jarvis.assistant.voice.wakeword.WakeSensitivityConfig
+import com.jarvis.assistant.voice.wakeword.WakeWordEngine
+import com.jarvis.assistant.voice.wakeword.WakeWordEvent
+import com.jarvis.assistant.voice.wakeword.WakeWordPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.sin
+
+/**
+ * Coordinates the full Jarvis voice loop (wake word -> chime + ack -> STT -> n8n -> TTS -> 6s follow-up).
+ *
+ * Designed to be owned by [com.jarvis.assistant.di.AppContainer] in Stage 1 and
+ * lifted straight into a microphone foreground service in Stage 2 without rewriting logic.
+ */
+class VoiceCoordinator(
+    initialState: AssistantState = AssistantState(),
+    private val wakeWordEngine: WakeWordEngine? = null,
+    private val wakeWordPrefs: WakeWordPreferences? = null,
+    private val chimePlayer: JarvisChimePlayer? = null,
+    private val sttEngine: SpeechToTextEngine? = null,
+    private val ttsEngine: TextToSpeechEngine? = null,
+    private val backendConfigStore: BackendConfigStore? = null,
+    private val backendClient: JarvisBackendClient? = null,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val postTtsGuardDelayMs: Long = POST_TTS_ECHO_GUARD_MS,
+    private val postWakeAckDelayMs: Long = POST_WAKE_ACK_GUARD_MS,
+) {
+    private val stateMachine = VoiceStateMachine()
+    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+    private val initialSensitivity = wakeWordPrefs?.loadSensitivity()
+        ?: initialState.wakeSensitivity.coerceIn(0f, 1f)
+
+    private val _uiState = MutableStateFlow(
+        initialState.copy(
+            wakeWordReady = wakeWordEngine?.isAvailable == true,
+            wakeWordLabel = wakeWordEngine?.displayName ?: "Unavailable",
+            wakeSensitivity = initialSensitivity,
+        ),
+    )
+    val uiState: StateFlow<AssistantState> = _uiState.asStateFlow()
+
+    private var pipelineState: VoicePipelineState = VoicePipelineState.INACTIVE
+    private var wakeModeDesired: Boolean = wakeWordEngine?.isAvailable == true
+    private var currentConfig: BackendConfig = backendConfigStore?.load() ?: BackendConfig(
+        endpointUrl = initialState.backendEndpointUrl,
+        headerName = initialState.backendHeaderName,
+    )
+    private var lastQuery: String = ""
+    private var nextEntryNumber = 1
+
+    private var activeFlowJob: Job? = null
+    private var processingJob: Job? = null
+    private var speakingPulseJob: Job? = null
+    private var followUpTimerJob: Job? = null
+
+    init {
+        ttsEngine?.let { engine ->
+            scope.launch {
+                engine.isReady.collect { ready ->
+                    _uiState.update {
+                        it.copy(
+                            ttsConfigured = ready,
+                            ttsEngineLabel = engine.displayName,
+                        )
+                    }
+                }
+            }
+            scope.launch {
+                engine.availableVoices.collect { voices ->
+                    _uiState.update {
+                        it.copy(
+                            availableTtsVoices = voices,
+                            ttsEngineLabel = engine.displayName,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun syncMicrophonePermission(granted: Boolean) {
+        _uiState.update {
+            it.copy(
+                microphonePermissionGranted = granted,
+                sttConfigured = sttEngine?.isAvailable == true,
+                sttEngineLabel = sttEngine?.displayName ?: it.sttEngineLabel,
+                wakeWordReady = wakeWordEngine?.isAvailable == true,
+                wakeWordLabel = wakeWordEngine?.displayName ?: it.wakeWordLabel,
+            )
+        }
+        if (!_uiState.value.isPreviewMode) {
+            dispatch(VoiceEvent.PermissionChanged(granted))
+        }
+    }
+
+    fun onAppForegrounded(hasPermission: Boolean) {
+        syncMicrophonePermission(hasPermission)
+        if (_uiState.value.isPreviewMode) return
+        if (hasPermission && wakeModeDesired && pipelineState == VoicePipelineState.INACTIVE) {
+            dispatch(VoiceEvent.EnableWakeWord)
+        }
+    }
+
+    fun onAppBackgrounded() {
+        // Stage 1: stop wake word and active mic when app leaves foreground.
+        // Stage 2 will keep VoiceCoordinator alive inside a microphone foreground service.
+        if (_uiState.value.isPreviewMode) return
+        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING ||
+            pipelineState == VoicePipelineState.WAKE_DETECTED ||
+            pipelineState == VoicePipelineState.LISTENING ||
+            pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING
+        ) {
+            dispatch(VoiceEvent.PauseForBackground)
+        }
+    }
+
+    fun setWakeWordEnabled(enabled: Boolean) {
+        wakeModeDesired = enabled
+        if (enabled) {
+            dispatch(VoiceEvent.EnableWakeWord)
+        } else {
+            dispatch(VoiceEvent.DisableWakeWord)
+        }
+    }
+
+    fun updateWakeSensitivity(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        wakeWordPrefs?.saveSensitivity(clamped)
+        _uiState.update { it.copy(wakeSensitivity = clamped) }
+        wakeWordEngine?.updateSensitivity(clamped)
+        // Restart KWS smoothly if currently listening for the wake word so the new threshold takes effect.
+        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING) {
+            wakeWordEngine?.stop()
+            startWakeWordInternal()
+        }
+    }
+
+    fun selectTtsVoice(voiceId: String) {
+        val engine = ttsEngine ?: return
+        engine.selectVoice(voiceId)
+        _uiState.update { it.copy(ttsEngineLabel = engine.displayName) }
+    }
+
+    fun previewTtsVoice(voiceId: String) {
+        ttsEngine?.previewVoice(voiceId)
+    }
+
+    fun onVoiceInputSettingsUnavailable() {
+        _uiState.update {
+            it.copy(noticeBanner = "Voice input settings are not available on this device.")
+        }
+    }
+
+    fun navigateTo(route: JarvisRoute) {
+        _uiState.update { it.copy(currentRoute = route) }
+    }
+
+    fun navigateBack(): Boolean {
+        val current = _uiState.value
+        return when {
+            current.currentRoute != JarvisRoute.HOME -> {
+                _uiState.update { it.copy(currentRoute = JarvisRoute.HOME) }
+                true
+            }
+            pipelineState == VoicePipelineState.WAKE_DETECTED ||
+                pipelineState == VoicePipelineState.LISTENING ||
+                pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING ||
+                pipelineState == VoicePipelineState.PROCESSING ||
+                pipelineState == VoicePipelineState.SPEAKING -> {
+                onCancelActive()
+                true
+            }
+            current.isPreviewMode -> {
+                exitPreviewMode()
+                true
+            }
+            else -> false
+        }
+    }
+
+    fun onRequestListening(): Boolean {
+        val current = _uiState.value
+        if (!current.microphonePermissionGranted) {
+            _uiState.update {
+                it.copy(
+                    currentRoute = JarvisRoute.HOME,
+                    status = AssistantStatus.PERMISSION_REQUIRED,
+                    isPreviewMode = false,
+                    noticeBanner = null,
+                    statusMessage = "Jarvis needs microphone access to listen for your voice.",
+                )
+            }
+            pipelineState = VoicePipelineState.PERMISSION_REQUIRED
+            return true
+        }
+        _uiState.update { it.copy(currentRoute = JarvisRoute.HOME, isPreviewMode = false) }
+        dispatch(VoiceEvent.ManualTapToSpeak)
+        return false
+    }
+
+    fun onPermissionResult(granted: Boolean) {
+        syncMicrophonePermission(granted)
+        if (granted) {
+            if (wakeWordEngine?.isAvailable == true) {
+                wakeModeDesired = true
+                dispatch(VoiceEvent.EnableWakeWord)
+            } else {
+                dispatch(VoiceEvent.ManualTapToSpeak)
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    status = AssistantStatus.PERMISSION_REQUIRED,
+                    noticeBanner = "Microphone permission was denied.",
+                )
+            }
+        }
+    }
+
+    fun onContinueWithTextOnly() {
+        wakeModeDesired = false
+        _uiState.update {
+            it.copy(
+                isPreviewMode = false,
+                alwaysListeningEnabled = false,
+                wakeWordEnabled = false,
+                statusMessage = "Microphone is closed. You can type commands anytime.",
+            )
+        }
+        dispatch(VoiceEvent.DisableWakeWord)
+    }
+
+    fun onStopListening() {
+        dispatch(VoiceEvent.StopListening)
+    }
+
+    fun onCancelActive() {
+        _uiState.update { it.copy(isPreviewMode = false) }
+        dispatch(VoiceEvent.Cancel)
+    }
+
+    fun onDismissNotice() {
+        _uiState.update { it.copy(noticeBanner = null, backendOffline = false) }
+    }
+
+    fun onTextCommandSubmitted(rawText: String) {
+        val text = rawText.trim()
+        if (text.isEmpty()) return
+        _uiState.update { it.copy(currentRoute = JarvisRoute.HOME, isPreviewMode = false) }
+        dispatch(VoiceEvent.TextCommandSubmitted(text))
+    }
+
+    fun saveBackendConfig(endpointUrl: String, headerName: String, authToken: String?) {
+        val cleanedToken = if (authToken != null) authToken.trim() else currentConfig.authToken
+        val updated = currentConfig.copy(
+            endpointUrl = endpointUrl.trim().ifBlank { BackendConfig.DEFAULT_ENDPOINT_URL },
+            headerName = headerName.trim().ifBlank { BackendConfig.DEFAULT_HEADER_NAME },
+            authToken = cleanedToken,
+        )
+        currentConfig = updated
+        backendConfigStore?.save(updated)
+        _uiState.update {
+            it.copy(
+                backendEndpointUrl = updated.endpointUrl,
+                backendHeaderName = updated.headerName,
+                backendTokenSet = updated.authToken.isNotBlank(),
+                backendConfigured = updated.isConfigured,
+                backendOffline = false,
+                backendStatusLabel = if (updated.isConfigured) "Saved" else "Token unset",
+                noticeBanner = null,
+            )
+        }
+    }
+
+    fun onTestConnectionClick() {
+        val client = backendClient ?: return
+        if (!currentConfig.isConfigured) {
+            _uiState.update {
+                it.copy(
+                    backendStatusLabel = "Token unset",
+                    noticeBanner = "Set your HTTPS endpoint and Jarvis API key first.",
+                )
+            }
+            return
+        }
+
+        _uiState.update { it.copy(backendTesting = true, backendStatusLabel = "Testing...") }
+        scope.launch {
+            val result = client.testConnection(currentConfig)
+            _uiState.update {
+                when (result) {
+                    is BackendResult.ValidationError,
+                    is BackendResult.Success,
+                    -> it.copy(
+                        backendTesting = false,
+                        backendOffline = false,
+                        backendStatusLabel = "Connected (Auth OK)",
+                        noticeBanner = null,
+                    )
+                    BackendResult.Unauthorized -> it.copy(
+                        backendTesting = false,
+                        backendOffline = false,
+                        backendStatusLabel = "Auth failed (401/403)",
+                        noticeBanner = "Invalid Jarvis API key. Check Header Auth in Settings.",
+                    )
+                    is BackendResult.ServerError -> it.copy(
+                        backendTesting = false,
+                        backendOffline = false,
+                        backendStatusLabel = "HTTP ${result.code}",
+                        noticeBanner = result.message,
+                    )
+                    is BackendResult.NetworkError -> it.copy(
+                        backendTesting = false,
+                        backendOffline = true,
+                        backendStatusLabel = "Offline",
+                        noticeBanner = result.message,
+                    )
+                }
+            }
+        }
+    }
+
+    fun applyPreviewState(status: AssistantStatus) {
+        stopAllSideEffects()
+        _uiState.update {
+            when (status) {
+                AssistantStatus.INACTIVE -> it.copy(
+                    status = AssistantStatus.INACTIVE,
+                    alwaysListeningEnabled = false,
+                    isPreviewMode = false,
+                    audioLevel = 0f,
+                    followUpActive = false,
+                    statusMessage = "Microphone is closed. Tap below to turn on listening.",
+                )
+                AssistantStatus.IDLE -> it.copy(
+                    status = AssistantStatus.IDLE,
+                    alwaysListeningEnabled = true,
+                    isPreviewMode = true,
+                    audioLevel = 0f,
+                    followUpActive = false,
+                    statusMessage = "Say \"Jarvis\" or tap to speak",
+                )
+                AssistantStatus.WAKE_DETECTED -> it.copy(
+                    status = AssistantStatus.WAKE_DETECTED,
+                    alwaysListeningEnabled = true,
+                    isPreviewMode = true,
+                    audioLevel = 0.35f,
+                    followUpActive = false,
+                    statusMessage = "Yes, sir",
+                )
+                AssistantStatus.LISTENING -> it.copy(
+                    status = AssistantStatus.LISTENING,
+                    alwaysListeningEnabled = true,
+                    isPreviewMode = true,
+                    audioLevel = it.audioLevel.takeIf { lvl -> lvl > 0.05f } ?: 0.58f,
+                    followUpActive = false,
+                    liveTranscript = "Remind me to pay the electricity bill tomorrow evening",
+                )
+                AssistantStatus.PROCESSING -> it.copy(
+                    status = AssistantStatus.PROCESSING,
+                    alwaysListeningEnabled = true,
+                    isPreviewMode = true,
+                    audioLevel = 0f,
+                    followUpActive = false,
+                    lastCommandEcho = "Remind me to pay the electricity bill tomorrow evening.",
+                    processingHint = "Routing to tasks workflow",
+                )
+                AssistantStatus.SPEAKING -> it.copy(
+                    status = AssistantStatus.SPEAKING,
+                    alwaysListeningEnabled = true,
+                    isPreviewMode = true,
+                    audioLevel = it.audioLevel.takeIf { lvl -> lvl > 0.05f } ?: 0.65f,
+                    followUpActive = false,
+                    lastCommandEcho = "Remind me to pay the electricity bill tomorrow evening.",
+                    lastResponse = "Got it. I added electricity bill payment to your tasks for tomorrow at 6:00 PM.",
+                    lastResponseTitle = "Sample response",
+                    lastResponseTag = "n8n · tasks",
+                )
+                AssistantStatus.PERMISSION_REQUIRED -> it.copy(
+                    status = AssistantStatus.PERMISSION_REQUIRED,
+                    alwaysListeningEnabled = false,
+                    isPreviewMode = true,
+                    audioLevel = 0f,
+                    followUpActive = false,
+                )
+            }
+        }
+    }
+
+    fun setPreviewAudioLevel(level: Float) {
+        _uiState.update { it.copy(audioLevel = level.coerceIn(0f, 1f)) }
+    }
+
+    fun togglePreviewOfflineBanner() {
+        _uiState.update { it.copy(backendOffline = !it.backendOffline) }
+    }
+
+    fun exitPreviewMode() {
+        _uiState.update { it.copy(isPreviewMode = false) }
+        dispatch(VoiceEvent.Cancel)
+    }
+
+    fun release() {
+        stopAllSideEffects()
+        scope.cancel()
+    }
+
+    private fun dispatch(event: VoiceEvent) {
+        if (event is VoiceEvent.TextCommandSubmitted) {
+            lastQuery = event.text.trim()
+        } else if (event is VoiceEvent.SpeechFinal && event.text.isNotBlank()) {
+            lastQuery = event.text.trim()
+        }
+
+        val current = _uiState.value
+        val transition = stateMachine.reduce(
+            current = pipelineState,
+            event = event,
+            hasPermission = current.microphonePermissionGranted,
+            wakeWordEnabled = wakeModeDesired && wakeWordEngine?.isAvailable == true,
+            lastQuery = lastQuery,
+        )
+        pipelineState = transition.nextState
+        applyPipelineUiState(transition.nextState, event)
+        transition.effects.forEach(::executeEffect)
+    }
+
+    private fun applyPipelineUiState(state: VoicePipelineState, event: VoiceEvent) {
+        _uiState.update { current ->
+            when (state) {
+                VoicePipelineState.INACTIVE -> current.copy(
+                    status = AssistantStatus.INACTIVE,
+                    wakeWordEnabled = false,
+                    alwaysListeningEnabled = false,
+                    followUpActive = false,
+                    audioLevel = 0f,
+                    liveTranscript = "",
+                    statusMessage = "Microphone is closed. Tap below to turn on listening.",
+                )
+                VoicePipelineState.PERMISSION_REQUIRED -> current.copy(
+                    status = AssistantStatus.PERMISSION_REQUIRED,
+                    wakeWordEnabled = false,
+                    alwaysListeningEnabled = false,
+                    followUpActive = false,
+                    audioLevel = 0f,
+                    statusMessage = "Jarvis needs microphone access to listen for your voice.",
+                )
+                VoicePipelineState.IDLE_WAKE_LISTENING -> current.copy(
+                    status = AssistantStatus.IDLE,
+                    wakeWordEnabled = true,
+                    alwaysListeningEnabled = false,
+                    followUpActive = false,
+                    audioLevel = 0f,
+                    liveTranscript = "",
+                    statusMessage = "Waiting for \"Jarvis\" · tap anytime to speak",
+                )
+                VoicePipelineState.WAKE_DETECTED -> current.copy(
+                    status = AssistantStatus.WAKE_DETECTED,
+                    wakeWordEnabled = true,
+                    followUpActive = false,
+                    audioLevel = 0.28f,
+                    liveTranscript = "",
+                    noticeBanner = null,
+                    statusMessage = "Yes, sir",
+                )
+                VoicePipelineState.LISTENING -> current.copy(
+                    status = AssistantStatus.LISTENING,
+                    followUpActive = false,
+                    liveTranscript = if (event is VoiceEvent.StopListening) current.liveTranscript else "",
+                    audioLevel = if (event is VoiceEvent.StopListening) current.audioLevel else 0.08f,
+                    noticeBanner = null,
+                )
+                VoicePipelineState.FOLLOW_UP_LISTENING -> current.copy(
+                    status = AssistantStatus.LISTENING,
+                    followUpActive = true,
+                    liveTranscript = "",
+                    audioLevel = 0.08f,
+                    noticeBanner = null,
+                    statusMessage = "Follow-up · no wake word needed",
+                )
+                VoicePipelineState.PROCESSING -> current.copy(
+                    status = AssistantStatus.PROCESSING,
+                    followUpActive = false,
+                    audioLevel = 0f,
+                    liveTranscript = "",
+                    lastCommandEcho = lastQuery,
+                    processingHint = "Sending to Mini Jarvis...",
+                    noticeBanner = null,
+                )
+                VoicePipelineState.SPEAKING -> current.copy(
+                    status = AssistantStatus.SPEAKING,
+                    followUpActive = false,
+                    backendOffline = false,
+                    backendStatusLabel = if (event is VoiceEvent.BackendReply && event.tag == "setup needed") {
+                        "Token unset"
+                    } else {
+                        "Connected"
+                    },
+                )
+            }
+        }
+    }
+
+    private fun executeEffect(effect: VoiceEffect) {
+        when (effect) {
+            VoiceEffect.StartWakeWord -> startWakeWordInternal()
+            VoiceEffect.StopWakeWord -> wakeWordEngine?.stop()
+            is VoiceEffect.PlayChime -> {
+                activeFlowJob?.cancel()
+                activeFlowJob = scope.launch {
+                    chimePlayer?.playWakeChime(shortMode = effect.shortMode)
+                }
+            }
+            is VoiceEffect.SpeakWakeAck -> {
+                val previousChime = activeFlowJob
+                activeFlowJob = scope.launch {
+                    previousChime?.join()
+                    val tts = ttsEngine
+                    if (tts != null && tts.isReady.value) {
+                        var completed = false
+                        tts.speak(effect.text) {
+                            if (!completed) {
+                                completed = true
+                                scope.launch {
+                                    delay(postWakeAckDelayMs)
+                                    dispatch(VoiceEvent.WakeAckFinished)
+                                }
+                            }
+                        }
+                        // Safety fallback in case OEM TTS drops its completion callback.
+                        delay(2_200L)
+                        if (!completed) {
+                            completed = true
+                            tts.stop()
+                            dispatch(VoiceEvent.WakeAckFinished)
+                        }
+                    } else {
+                        delay(postWakeAckDelayMs)
+                        dispatch(VoiceEvent.WakeAckFinished)
+                    }
+                }
+            }
+            is VoiceEffect.StartStt -> {
+                val pendingChime = activeFlowJob
+                activeFlowJob = scope.launch {
+                    // Wait for short chime to finish if coming from one-breath wake word.
+                    if (!effect.isFollowUp) {
+                        pendingChime?.join()
+                    }
+                    startSttInternal(effect.isFollowUp)
+                }
+            }
+            VoiceEffect.StopStt -> sttEngine?.stopListening()
+            VoiceEffect.CancelStt -> {
+                activeFlowJob?.cancel()
+                activeFlowJob = null
+                sttEngine?.cancel()
+            }
+            is VoiceEffect.SendToBackend -> sendToBackendInternal(effect.text)
+            is VoiceEffect.SpeakReply -> speakReplyInternal(effect.text)
+            VoiceEffect.StopTts -> {
+                stopSpeakingCadence()
+                activeFlowJob?.cancel()
+                activeFlowJob = null
+                ttsEngine?.stop()
+            }
+            is VoiceEffect.StartFollowUpTimer -> {
+                followUpTimerJob?.cancel()
+                followUpTimerJob = scope.launch {
+                    delay(effect.durationMs)
+                    if (pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING &&
+                        _uiState.value.liveTranscript.isBlank()
+                    ) {
+                        dispatch(VoiceEvent.FollowUpTimeout)
+                    }
+                }
+            }
+            VoiceEffect.CancelFollowUpTimer -> {
+                followUpTimerJob?.cancel()
+                followUpTimerJob = null
+            }
+            is VoiceEffect.EmitNotice -> {
+                _uiState.update { it.copy(noticeBanner = effect.message) }
+            }
+            is VoiceEffect.RecordReply -> {
+                val entry = HistoryItem(
+                    id = "entry-${nextEntryNumber++}",
+                    dayGroup = "TODAY",
+                    timestamp = LocalTime.now().format(timeFormatter),
+                    userQuery = effect.query,
+                    assistantReply = effect.reply,
+                    sourceTag = effect.tag,
+                )
+                _uiState.update {
+                    it.copy(
+                        lastCommandEcho = effect.query,
+                        lastResponse = effect.reply,
+                        lastResponseTitle = effect.title,
+                        lastResponseTag = effect.tag,
+                        history = listOf(entry) + it.history,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun startWakeWordInternal() {
+        val engine = wakeWordEngine ?: return
+        if (!engine.isAvailable || !_uiState.value.microphonePermissionGranted) return
+
+        val sensitivity = _uiState.value.wakeSensitivity
+        engine.start(sensitivity) { event ->
+            scope.launch {
+                when (event) {
+                    is WakeWordEvent.Detected -> {
+                        dispatch(
+                            VoiceEvent.WakeDetected(
+                                keyword = event.keyword,
+                                continuedSpeech = event.continuedSpeech,
+                            ),
+                        )
+                    }
+                    is WakeWordEvent.AudioLevel -> {
+                        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING) {
+                            _uiState.update {
+                                it.copy(audioLevel = it.audioLevel * 0.65f + event.normalizedLevel * 0.35f)
+                            }
+                        }
+                    }
+                    is WakeWordEvent.Error -> {
+                        _uiState.update {
+                            it.copy(
+                                wakeWordEnabled = false,
+                                noticeBanner = event.message,
+                            )
+                        }
+                        if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING) {
+                            pipelineState = VoicePipelineState.INACTIVE
+                            _uiState.update { it.copy(status = AssistantStatus.INACTIVE) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startSttInternal(isFollowUp: Boolean) {
+        val engine = sttEngine
+        if (engine == null || !engine.isAvailable) {
+            dispatch(
+                VoiceEvent.SpeechError(
+                    message = "No speech recognition service available on this device.",
+                    isTimeoutOrNoMatch = false,
+                ),
+            )
+            return
+        }
+
+        engine.startListening { event ->
+            scope.launch {
+                when (event) {
+                    is SpeechToTextEvent.Ready -> Unit
+                    is SpeechToTextEvent.RmsChanged -> {
+                        if (pipelineState == VoicePipelineState.LISTENING ||
+                            pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING
+                        ) {
+                            _uiState.update { current ->
+                                val smoothed = current.audioLevel * 0.45f + event.normalizedLevel * 0.55f
+                                current.copy(audioLevel = smoothed)
+                            }
+                        }
+                    }
+                    is SpeechToTextEvent.PartialResult -> {
+                        if (pipelineState == VoicePipelineState.LISTENING ||
+                            pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING
+                        ) {
+                            _uiState.update { it.copy(liveTranscript = event.text) }
+                            // User is actively speaking during follow-up — cancel the idle timeout.
+                            if (isFollowUp) {
+                                followUpTimerJob?.cancel()
+                                followUpTimerJob = null
+                            }
+                        }
+                    }
+                    is SpeechToTextEvent.FinalResult -> {
+                        dispatch(VoiceEvent.SpeechFinal(event.text))
+                    }
+                    is SpeechToTextEvent.Error -> {
+                        val isTimeout = event.message.contains("No speech", ignoreCase = true) ||
+                            event.message.contains("Didn't catch", ignoreCase = true)
+                        dispatch(VoiceEvent.SpeechError(event.message, isTimeoutOrNoMatch = isTimeout))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun sendToBackendInternal(text: String) {
+        val client = backendClient
+        if (client == null || !currentConfig.isConfigured) {
+            dispatch(
+                VoiceEvent.BackendReply(
+                    reply = "Add your Jarvis API key in Settings to connect Mini Jarvis, sir.",
+                    title = "Not connected",
+                    tag = "setup needed",
+                ),
+            )
+            return
+        }
+
+        processingJob?.cancel()
+        processingJob = scope.launch {
+            when (val result = client.sendCommand(currentConfig, text)) {
+                is BackendResult.Success -> {
+                    dispatch(
+                        VoiceEvent.BackendReply(
+                            reply = result.reply,
+                            title = "Mini Jarvis",
+                            tag = "n8n · live",
+                        ),
+                    )
+                }
+                BackendResult.Unauthorized -> {
+                    _uiState.update { it.copy(backendOffline = false, backendStatusLabel = "Auth failed") }
+                    dispatch(
+                        VoiceEvent.BackendError(
+                            message = "Authentication failed. Check your X-Jarvis-Key in Settings.",
+                            offline = false,
+                            statusLabel = "Auth failed",
+                        ),
+                    )
+                }
+                is BackendResult.ValidationError -> {
+                    _uiState.update { it.copy(backendOffline = false, backendStatusLabel = "Bad request") }
+                    dispatch(
+                        VoiceEvent.BackendError(
+                            message = result.message,
+                            offline = false,
+                            statusLabel = "Bad request",
+                        ),
+                    )
+                }
+                is BackendResult.ServerError -> {
+                    _uiState.update { it.copy(backendOffline = false, backendStatusLabel = "HTTP ${result.code}") }
+                    dispatch(
+                        VoiceEvent.BackendError(
+                            message = result.message,
+                            offline = false,
+                            statusLabel = "HTTP ${result.code}",
+                        ),
+                    )
+                }
+                is BackendResult.NetworkError -> {
+                    _uiState.update { it.copy(backendOffline = true, backendStatusLabel = "Offline") }
+                    dispatch(
+                        VoiceEvent.BackendError(
+                            message = result.message,
+                            offline = true,
+                            statusLabel = "Offline",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun speakReplyInternal(reply: String) {
+        val tts = ttsEngine
+        if (tts == null || !tts.isReady.value) {
+            dispatch(VoiceEvent.TtsFinished)
+            return
+        }
+        startSpeakingCadence()
+        tts.speak(reply) {
+            stopSpeakingCadence()
+            scope.launch {
+                // Brief echo decay guard before opening follow-up mic or restarting wake word.
+                delay(postTtsGuardDelayMs)
+                dispatch(VoiceEvent.TtsFinished)
+            }
+        }
+    }
+
+    private fun startSpeakingCadence() {
+        speakingPulseJob?.cancel()
+        speakingPulseJob = scope.launch {
+            var t = 0f
+            while (true) {
+                val env = (0.45f + 0.35f * sin(t * 5.2f) + 0.15f * sin(t * 9.7f)).coerceIn(0.15f, 0.95f)
+                _uiState.update { current ->
+                    if (current.status == AssistantStatus.SPEAKING) {
+                        current.copy(audioLevel = env)
+                    } else {
+                        current
+                    }
+                }
+                delay(48L)
+                t += 0.048f
+            }
+        }
+    }
+
+    private fun stopSpeakingCadence() {
+        speakingPulseJob?.cancel()
+        speakingPulseJob = null
+    }
+
+    private fun stopAllSideEffects() {
+        followUpTimerJob?.cancel()
+        followUpTimerJob = null
+        activeFlowJob?.cancel()
+        activeFlowJob = null
+        processingJob?.cancel()
+        processingJob = null
+        stopSpeakingCadence()
+        wakeWordEngine?.stop()
+        sttEngine?.cancel()
+        ttsEngine?.stop()
+    }
+
+    companion object {
+        const val POST_WAKE_ACK_GUARD_MS = 120L
+        const val POST_TTS_ECHO_GUARD_MS = 250L
+    }
+}

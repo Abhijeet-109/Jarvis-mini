@@ -90,6 +90,7 @@ fun HomeScreen(
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onRequestListening: () -> Unit,
+    onEnableWakeWord: () -> Unit = onRequestListening,
     onStopListening: () -> Unit,
     onContinueWithTextOnly: () -> Unit,
     onDismissActive: () -> Unit,
@@ -163,6 +164,7 @@ fun HomeScreen(
                     .clickable {
                         when (state.status) {
                             AssistantStatus.IDLE, AssistantStatus.INACTIVE -> onRequestListening()
+                            AssistantStatus.WAKE_DETECTED -> Unit
                             AssistantStatus.LISTENING -> onStopListening()
                             AssistantStatus.SPEAKING -> onDismissActive()
                             AssistantStatus.PERMISSION_REQUIRED -> onRequestListening()
@@ -175,10 +177,15 @@ fun HomeScreen(
 
             when (state.status) {
                 AssistantStatus.INACTIVE -> InactiveCopy(state.statusMessage)
-                AssistantStatus.IDLE -> IdleCopy(isPreviewMode = state.isPreviewMode)
+                AssistantStatus.IDLE -> IdleCopy(
+                    isPreviewMode = state.isPreviewMode,
+                    wakeWordEnabled = state.wakeWordEnabled,
+                )
+                AssistantStatus.WAKE_DETECTED -> WakeDetectedCopy()
                 AssistantStatus.LISTENING -> ListeningCopy(
                     transcript = state.liveTranscript,
                     audioLevel = state.audioLevel,
+                    isFollowUp = state.followUpActive,
                 )
                 AssistantStatus.PROCESSING -> ProcessingCopy(
                     commandEcho = state.lastCommandEcho,
@@ -207,7 +214,7 @@ fun HomeScreen(
                 AssistantStatus.INACTIVE -> {
                     AmberPrimaryButton(
                         label = "Turn listening on",
-                        onClick = onRequestListening,
+                        onClick = onEnableWakeWord,
                         leadingMic = true,
                     )
                     CommandComposer(
@@ -254,6 +261,24 @@ fun HomeScreen(
                             }
                         },
                     )
+                }
+                AssistantStatus.WAKE_DETECTED -> {
+                    Box(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(AnodizedSurface)
+                            .border(1.dp, HairlineRule, RoundedCornerShape(999.dp))
+                            .clickable(onClick = onDismissActive)
+                            .padding(horizontal = 28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Cancel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MutedAsh,
+                        )
+                    }
                 }
                 AssistantStatus.LISTENING -> {
                     OutlineAmberButton(
@@ -428,17 +453,24 @@ private fun InactiveCopy(message: String) {
 }
 
 @Composable
-private fun IdleCopy(isPreviewMode: Boolean) {
+private fun IdleCopy(
+    isPreviewMode: Boolean,
+    wakeWordEnabled: Boolean,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = if (isPreviewMode) "Waiting for \u201CJarvis\u201D" else "Ready to listen",
+            text = if (isPreviewMode || wakeWordEnabled) {
+                "Waiting for \u201CJarvis\u201D"
+            } else {
+                "Ready to listen"
+            },
             style = MaterialTheme.typography.headlineSmall,
             color = AlabasterBone,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = if (isPreviewMode) {
-                "Tap to speak anytime"
+            text = if (isPreviewMode || wakeWordEnabled) {
+                "Offline wake word active · tap anytime"
             } else {
                 "Manual voice mode · tap blob or button"
             },
@@ -449,9 +481,27 @@ private fun IdleCopy(isPreviewMode: Boolean) {
 }
 
 @Composable
+private fun WakeDetectedCopy() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "WAKING",
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
+            color = BurnishedAmber,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "Yes, sir",
+            style = MaterialTheme.typography.headlineSmall,
+            color = AlabasterBone,
+        )
+    }
+}
+
+@Composable
 private fun ListeningCopy(
     transcript: String,
     audioLevel: Float,
+    isFollowUp: Boolean = false,
 ) {
     val transition = rememberInfiniteTransition(label = "listeningBars")
     val phase by transition.animateFloat(
@@ -463,7 +513,7 @@ private fun ListeningCopy(
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "LISTENING",
+            text = if (isFollowUp) "FOLLOW-UP" else "LISTENING",
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
             color = BurnishedAmber,
         )
@@ -807,8 +857,9 @@ private fun DebugPreviewSheetContent(
         )
 
         val rows = listOf(
-            listOf(AssistantStatus.INACTIVE, AssistantStatus.IDLE, AssistantStatus.LISTENING),
-            listOf(AssistantStatus.PROCESSING, AssistantStatus.SPEAKING, AssistantStatus.PERMISSION_REQUIRED),
+            listOf(AssistantStatus.INACTIVE, AssistantStatus.IDLE, AssistantStatus.WAKE_DETECTED),
+            listOf(AssistantStatus.LISTENING, AssistantStatus.PROCESSING, AssistantStatus.SPEAKING),
+            listOf(AssistantStatus.PERMISSION_REQUIRED),
         )
         rows.forEach { group ->
             Row(

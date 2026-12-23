@@ -90,10 +90,12 @@ class HomeViewModelTest {
 
         vm.syncMicrophonePermission(true)
         assertFalse(vm.onRequestListening())
+        runCurrent()
         assertEquals(AssistantStatus.LISTENING, vm.uiState.first().status)
 
         stt.emit(SpeechToTextEvent.RmsChanged(0.8f))
         stt.emit(SpeechToTextEvent.PartialResult("Buy milk"))
+        runCurrent()
         assertEquals("Buy milk", vm.uiState.first().liveTranscript)
         assertTrue(vm.uiState.first().audioLevel > 0.3f)
 
@@ -108,7 +110,9 @@ class HomeViewModelTest {
         assertEquals("Added, sir: buy milk.", tts.lastSpoken)
 
         tts.completeSpeech()
-        assertEquals(AssistantStatus.IDLE, vm.uiState.first().status)
+        testDispatcher.scheduler.advanceTimeBy(400L)
+        runCurrent()
+        assertEquals(AssistantStatus.INACTIVE, vm.uiState.first().status)
     }
 
     @Test
@@ -126,7 +130,7 @@ class HomeViewModelTest {
         runCurrent()
 
         val state = vm.uiState.first()
-        assertEquals(AssistantStatus.IDLE, state.status)
+        assertEquals(AssistantStatus.INACTIVE, state.status)
         assertTrue(state.backendOffline)
         assertEquals("Connection timed out.", state.noticeBanner)
     }

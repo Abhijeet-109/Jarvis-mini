@@ -45,6 +45,9 @@ private fun targetFor(status: AssistantStatus): BlobVisualTarget = when (status)
     AssistantStatus.IDLE -> BlobVisualTarget(
         scale = 1.00f, ripple = 0.22f, lobes = 4f, spin = 0.22f, amber = 0.42f, glow = 0.30f, strokeOnly = 0f,
     )
+    AssistantStatus.WAKE_DETECTED -> BlobVisualTarget(
+        scale = 1.12f, ripple = 0.48f, lobes = 5f, spin = 0.90f, amber = 1.00f, glow = 0.88f, strokeOnly = 0f,
+    )
     AssistantStatus.LISTENING -> BlobVisualTarget(
         scale = 1.09f, ripple = 0.72f, lobes = 6f, spin = 0.48f, amber = 0.88f, glow = 0.65f, strokeOnly = 0f,
     )

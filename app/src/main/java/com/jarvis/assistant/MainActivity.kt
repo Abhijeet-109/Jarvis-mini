@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
 
                 BackHandler(
                     enabled = uiState.currentRoute != JarvisRoute.HOME ||
+                        uiState.status == AssistantStatus.WAKE_DETECTED ||
                         uiState.status == AssistantStatus.LISTENING ||
                         uiState.status == AssistantStatus.PROCESSING ||
                         uiState.status == AssistantStatus.SPEAKING ||
@@ -75,6 +76,13 @@ class MainActivity : ComponentActivity() {
                         onRequestListening = {
                             if (viewModel.onRequestListening()) {
                                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        onEnableWakeWord = {
+                            if (!hasMicPermission()) {
+                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            } else {
+                                viewModel.setWakeWordEnabled(true)
                             }
                         },
                         onStopListening = viewModel::onStopListening,
@@ -110,6 +118,7 @@ class MainActivity : ComponentActivity() {
                         onSttRowClick = ::openVoiceInputSettings,
                         onSelectTtsVoice = viewModel::selectTtsVoice,
                         onPreviewTtsVoice = viewModel::previewTtsVoice,
+                        onWakeSensitivityChanged = viewModel::updateWakeSensitivity,
                         onSaveBackendConfig = viewModel::saveBackendConfig,
                         onTestConnectionClick = viewModel::onTestConnectionClick,
                         onDismissNotice = viewModel::onDismissNotice,
@@ -122,7 +131,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::viewModel.isInitialized) {
-            viewModel.syncMicrophonePermission(hasMicPermission())
+            viewModel.onAppForegrounded(hasMicPermission())
         }
     }
 

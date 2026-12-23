@@ -29,6 +29,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,6 +73,7 @@ fun SettingsScreen(
     onSttRowClick: () -> Unit,
     onSelectTtsVoice: (String) -> Unit,
     onPreviewTtsVoice: (String) -> Unit,
+    onWakeSensitivityChanged: (Float) -> Unit,
     onSaveBackendConfig: (endpointUrl: String, headerName: String, authToken: String?) -> Unit,
     onTestConnectionClick: () -> Unit,
     onDismissNotice: () -> Unit,
@@ -143,6 +146,74 @@ fun SettingsScreen(
                         )
                     },
                 )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            SectionEyebrow("WAKE WORD (APP OPEN)")
+            SettingsGroup {
+                SettingRow(
+                    title = "Wake word engine",
+                    subtitle = "Keyword: \"Jarvis\" (covers \"Wake up Jarvis\")",
+                    trailing = {
+                        Text(
+                            text = state.wakeWordLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (state.wakeWordReady) MutedSage else DimSlate,
+                        )
+                    },
+                )
+                GroupDivider()
+                var sensitivityDraft by remember(state.wakeSensitivity) {
+                    mutableStateOf(state.wakeSensitivity)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Wake sensitivity",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AlabasterBone,
+                        )
+                        val percent = (sensitivityDraft * 100).toInt()
+                        Text(
+                            text = "$percent%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = BurnishedAmber,
+                        )
+                    }
+                    Slider(
+                        value = sensitivityDraft,
+                        onValueChange = { sensitivityDraft = it },
+                        onValueChangeFinished = { onWakeSensitivityChanged(sensitivityDraft) },
+                        colors = SliderDefaults.colors(
+                            thumbColor = BurnishedAmber,
+                            activeTrackColor = BurnishedAmber,
+                            inactiveTrackColor = HairlineRule,
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Strict (fewer false triggers)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DimSlate,
+                        )
+                        Text(
+                            text = "Sensitive",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DimSlate,
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
