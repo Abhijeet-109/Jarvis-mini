@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,13 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -27,59 +24,55 @@ import com.jarvis.assistant.ui.theme.AlabasterBone
 import com.jarvis.assistant.ui.theme.AmberDeep
 import com.jarvis.assistant.ui.theme.BurnishedAmber
 import com.jarvis.assistant.ui.theme.ContourRim
-import com.jarvis.assistant.ui.theme.MattePebbleRim
-import com.jarvis.assistant.ui.theme.ObsidianCanvas
 import kotlin.math.PI
+import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
-private data class BlobVisualTarget(
-    val scale: Float,
-    val ripple: Float,
-    val lobes: Float,
-    val spin: Float,
-    val amber: Float,
-    val glow: Float,
-    val strokeOnly: Float,
+private const val PARTICLE_COUNT = 1_440
+
+private data class ParticleTarget(
+    val radiusScale: Float,
+    val noiseAmp: Float,
+    val spinSpeed: Float,
+    val amberMix: Float,
+    val glowAlpha: Float,
+    val ringOnly: Float,
 )
 
-private fun targetFor(status: AssistantStatus): BlobVisualTarget = when (status) {
-    AssistantStatus.IDLE -> BlobVisualTarget(
-        scale = 1.00f, ripple = 0.22f, lobes = 4f, spin = 0.24f, amber = 0.44f, glow = 0.30f, strokeOnly = 0f,
+private fun particleTargetFor(status: AssistantStatus): ParticleTarget = when (status) {
+    AssistantStatus.IDLE -> ParticleTarget(
+        radiusScale = 1.00f, noiseAmp = 0.055f, spinSpeed = 0.28f, amberMix = 0.56f, glowAlpha = 0.28f, ringOnly = 0f,
     )
-    AssistantStatus.WAKE_DETECTED -> BlobVisualTarget(
-        scale = 1.13f, ripple = 0.46f, lobes = 5f, spin = 1.05f, amber = 1.00f, glow = 0.92f, strokeOnly = 0f,
+    AssistantStatus.WAKE_DETECTED -> ParticleTarget(
+        radiusScale = 1.16f, noiseAmp = 0.14f, spinSpeed = 1.10f, amberMix = 1.00f, glowAlpha = 0.85f, ringOnly = 0f,
     )
-    AssistantStatus.LISTENING -> BlobVisualTarget(
-        scale = 1.08f, ripple = 0.72f, lobes = 6f, spin = 0.52f, amber = 0.90f, glow = 0.68f, strokeOnly = 0f,
+    AssistantStatus.LISTENING -> ParticleTarget(
+        radiusScale = 1.08f, noiseAmp = 0.13f, spinSpeed = 0.62f, amberMix = 0.92f, glowAlpha = 0.64f, ringOnly = 0f,
     )
-    AssistantStatus.PROCESSING -> BlobVisualTarget(
-        scale = 0.92f, ripple = 0.28f, lobes = 5f, spin = 1.45f, amber = 0.94f, glow = 0.58f, strokeOnly = 0f,
+    AssistantStatus.PROCESSING -> ParticleTarget(
+        radiusScale = 0.88f, noiseAmp = 0.09f, spinSpeed = 1.85f, amberMix = 0.95f, glowAlpha = 0.54f, ringOnly = 0f,
     )
-    AssistantStatus.SPEAKING -> BlobVisualTarget(
-        scale = 1.04f, ripple = 0.60f, lobes = 5f, spin = 0.64f, amber = 1.00f, glow = 0.80f, strokeOnly = 0f,
+    AssistantStatus.SPEAKING -> ParticleTarget(
+        radiusScale = 1.05f, noiseAmp = 0.15f, spinSpeed = 0.72f, amberMix = 1.00f, glowAlpha = 0.76f, ringOnly = 0f,
     )
-    AssistantStatus.INACTIVE -> BlobVisualTarget(
-        scale = 0.88f, ripple = 0.08f, lobes = 4f, spin = 0.00f, amber = 0.00f, glow = 0.00f, strokeOnly = 0f,
+    AssistantStatus.INACTIVE -> ParticleTarget(
+        radiusScale = 0.82f, noiseAmp = 0.015f, spinSpeed = 0.00f, amberMix = 0.00f, glowAlpha = 0.00f, ringOnly = 0f,
     )
-    AssistantStatus.PERMISSION_REQUIRED -> BlobVisualTarget(
-        scale = 0.86f, ripple = 0.10f, lobes = 4f, spin = 0.00f, amber = 0.00f, glow = 0.00f, strokeOnly = 1f,
+    AssistantStatus.PERMISSION_REQUIRED -> ParticleTarget(
+        radiusScale = 0.84f, noiseAmp = 0.02f, spinSpeed = 0.00f, amberMix = 0.00f, glowAlpha = 0.00f, ringOnly = 1f,
     )
 }
 
 /**
- * Unified procedural organic Jarvis Blob rendered via Jetpack Compose [Canvas].
+ * 3D Fibonacci-sphere particle core rendered on Jetpack Compose [Canvas] (~1,440 points).
  *
- * Distinct sculptural motion per state:
- * - [AssistantStatus.INACTIVE]: solid matte anodized pebble, frame loop stopped.
- * - [AssistantStatus.IDLE]: slow calm breathing silhouette with subtle amber core.
- * - [AssistantStatus.WAKE_DETECTED]: crisp radial ignition flare ("Yes, sir").
- * - [AssistantStatus.LISTENING]: 6-lobe fluid contour driven live by microphone RMS level.
- * - [AssistantStatus.PROCESSING]: denser core with sleek orbiting vortex arcs.
- * - [AssistantStatus.SPEAKING]: harmonic concentric acoustic wave rings pulsing with speech.
- *
- * Stops its frame loop completely when inactive or when the host lifecycle drops below
- * [Lifecycle.State.RESUMED] (reduces animation/battery whenever the app is not visible).
+ * - Zero heap allocations inside the draw loop for smooth frame pacing on Realme 7.
+ * - Distinct idle, wake flare, listening (live mic RMS), thinking (orbital swirl),
+ *   and speaking (live Cartesia PCM amplitude or TTS cadence) motion.
+ * - Drag horizontally/vertically to spin and disturb particles with smooth momentum decay.
+ * - Completely halts its animation loop when inactive or when lifecycle < [Lifecycle.State.RESUMED].
  */
 @Composable
 fun JarvisBlob(
@@ -87,29 +80,35 @@ fun JarvisBlob(
     audioLevel: Float,
     modifier: Modifier = Modifier,
 ) {
-    val target = targetFor(status)
-    val blobSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 135f)
-    val audioSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 220f)
+    val target = particleTargetFor(status)
+    val stateSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 135f)
+    val audioSpring = spring<Float>(dampingRatio = 0.68f, stiffness = 240f)
 
-    val scale by animateFloatAsState(target.scale, blobSpring, label = "blobScale")
-    val ripple by animateFloatAsState(target.ripple, blobSpring, label = "blobRipple")
-    val amber by animateFloatAsState(target.amber, blobSpring, label = "blobAmber")
-    val glow by animateFloatAsState(target.glow, blobSpring, label = "blobGlow")
-    val strokeOnly by animateFloatAsState(target.strokeOnly, blobSpring, label = "blobStrokeOnly")
-    val lobes by animateFloatAsState(target.lobes, blobSpring, label = "blobLobes")
+    val radiusScale by animateFloatAsState(target.radiusScale, stateSpring, label = "pRadius")
+    val noiseAmp by animateFloatAsState(target.noiseAmp, stateSpring, label = "pNoise")
+    val amberMix by animateFloatAsState(target.amberMix, stateSpring, label = "pAmber")
+    val glowAlpha by animateFloatAsState(target.glowAlpha, stateSpring, label = "pGlow")
+    val ringOnly by animateFloatAsState(target.ringOnly, stateSpring, label = "pRing")
 
-    val rawClampedAudio = when (status) {
+    val rawAudio = when (status) {
         AssistantStatus.LISTENING,
         AssistantStatus.SPEAKING,
         -> audioLevel.coerceIn(0f, 1f)
-        AssistantStatus.IDLE -> (audioLevel * 0.25f).coerceIn(0f, 0.22f)
-        AssistantStatus.WAKE_DETECTED -> 0.35f
+        AssistantStatus.IDLE -> (audioLevel * 0.28f).coerceIn(0f, 0.25f)
+        AssistantStatus.WAKE_DETECTED -> 0.45f
         else -> 0f
     }
-    val smoothAudio by animateFloatAsState(rawClampedAudio, audioSpring, label = "blobAudio")
+    val smoothAudio by animateFloatAsState(rawAudio, audioSpring, label = "pAudio")
 
-    var phase by remember { mutableFloatStateOf(0f) }
-    var elapsedSeconds by remember { mutableFloatStateOf(0f) }
+    // Precomputed unit Fibonacci sphere coordinates (zero allocations during draw).
+    val sphere = remember { FibonacciSphere.create(PARTICLE_COUNT) }
+
+    var yaw by remember { mutableFloatStateOf(0f) }
+    var pitch by remember { mutableFloatStateOf(0.24f) }
+    var velYaw by remember { mutableFloatStateOf(0f) }
+    var velPitch by remember { mutableFloatStateOf(0f) }
+    var disturbEnergy by remember { mutableFloatStateOf(0f) }
+    var elapsed by remember { mutableFloatStateOf(0f) }
     var wakePulseTime by remember { mutableFloatStateOf(0f) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -122,7 +121,7 @@ fun JarvisBlob(
         }
     }
 
-    LaunchedEffect(lifecycleOwner, shouldAnimate, target.spin, status) {
+    LaunchedEffect(lifecycleOwner, shouldAnimate, target.spinSpeed, status) {
         if (!shouldAnimate) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var lastNanos = 0L
@@ -130,14 +129,19 @@ fun JarvisBlob(
                 withFrameNanos { nanos ->
                     if (lastNanos != 0L) {
                         val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceAtMost(0.05f)
-                        elapsedSeconds += dt
-                        // Mic level subtly accelerates listening contour flow.
-                        val speedBoost = if (status == AssistantStatus.LISTENING) {
-                            1f + smoothAudio * 0.9f
+                        elapsed += dt
+                        val audioBoost = if (status == AssistantStatus.LISTENING || status == AssistantStatus.SPEAKING) {
+                            1f + smoothAudio * 0.85f
                         } else {
                             1f
                         }
-                        phase += dt * target.spin * speedBoost
+                        yaw += dt * target.spinSpeed * audioBoost + velYaw * dt
+                        pitch = (pitch + velPitch * dt).coerceIn(-1.15f, 1.15f)
+                        // Exponential momentum decay for interactive drag.
+                        val decay = 0.92f
+                        velYaw *= decay
+                        velPitch *= decay
+                        disturbEnergy *= 0.94f
                         if (status == AssistantStatus.WAKE_DETECTED) {
                             wakePulseTime += dt
                         }
@@ -148,32 +152,36 @@ fun JarvisBlob(
         }
     }
 
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
+    val dragModifier = Modifier.pointerInput(Unit) {
+        detectDragGestures { change, dragAmount ->
+            change.consume()
+            yaw += dragAmount.x * 0.008f
+            pitch = (pitch + dragAmount.y * 0.006f).coerceIn(-1.15f, 1.15f)
+            velYaw = (dragAmount.x * 0.22f).coerceIn(-4f, 4f)
+            velPitch = (dragAmount.y * 0.16f).coerceIn(-3f, 3f)
+            disturbEnergy = (disturbEnergy + 0.18f).coerceAtMost(1f)
+        }
+    }
+
+    Canvas(modifier = modifier.then(dragModifier)) {
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
         val minDim = size.minDimension
 
         val breath = when (status) {
-            AssistantStatus.IDLE -> 1f + sin(elapsedSeconds * 0.95f) * 0.032f
-            AssistantStatus.PROCESSING -> 1f + sin(elapsedSeconds * 2.8f) * 0.022f
+            AssistantStatus.IDLE -> 1f + sin(elapsed * 0.95f) * 0.032f
+            AssistantStatus.PROCESSING -> 1f + sin(elapsed * 2.9f) * 0.025f
             else -> 1f
         }
-        val audioExpand = when (status) {
-            AssistantStatus.LISTENING -> smoothAudio * 0.14f
-            AssistantStatus.SPEAKING -> smoothAudio * 0.10f
-            AssistantStatus.IDLE -> smoothAudio * 0.05f
-            else -> 0f
-        }
-        val baseR = minDim * 0.30f * scale * breath * (1f + audioExpand)
-        val effRipple = ripple + smoothAudio * (if (status == AssistantStatus.LISTENING) 0.56f else 0.40f)
+        val baseR = minDim * 0.34f * radiusScale * breath * (1f + smoothAudio * 0.11f)
 
-        // 1. Soft internal ambient halo (restrained, never harsh neon)
-        if (glow > 0.02f) {
-            val haloR = baseR * (1.46f + smoothAudio * 0.24f)
+        // 1. Subtle volumetric amber ambient core (Acoustic Obsidian restraint)
+        if (glowAlpha > 0.02f) {
+            val haloR = baseR * (1.38f + smoothAudio * 0.22f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    0.26f to BurnishedAmber.copy(alpha = (glow * 0.16f + smoothAudio * 0.08f).coerceAtMost(0.28f)),
-                    0.62f to AmberDeep.copy(alpha = glow * 0.08f),
+                    0.00f to BurnishedAmber.copy(alpha = (glowAlpha * 0.28f + smoothAudio * 0.12f).coerceAtMost(0.42f)),
+                    0.46f to AmberDeep.copy(alpha = glowAlpha * 0.13f),
                     1.00f to Color.Transparent,
                     center = Offset(cx, cy),
                     radius = haloR,
@@ -183,218 +191,141 @@ fun JarvisBlob(
             )
         }
 
-        // 2. Wake ignition burst ring (distinct crisp pulse on "Jarvis" detection)
+        // 2. Wake ignition burst ring
         if (status == AssistantStatus.WAKE_DETECTED) {
-            val pulse = (wakePulseTime * 1.45f) % 1f
-            val ringR = baseR * (0.95f + pulse * 0.58f)
+            val pulse = (wakePulseTime * 1.4f) % 1f
+            val ringR = baseR * (0.96f + pulse * 0.52f)
             drawCircle(
-                color = BurnishedAmber.copy(alpha = (1f - pulse) * 0.62f),
+                color = BurnishedAmber.copy(alpha = (1f - pulse) * 0.55f),
                 radius = ringR,
                 center = Offset(cx, cy),
-                style = Stroke(width = minDim * (0.008f * (1f - pulse * 0.5f))),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = minDim * 0.005f),
             )
         }
 
-        // 3. Concentric liquid acoustic ripples when speaking
-        if (status == AssistantStatus.SPEAKING) {
-            for (r in 0..2) {
-                val wave = ((elapsedSeconds * 0.72f + r * 0.33f) % 1f)
-                val ringR = baseR * (1.03f + wave * (0.36f + smoothAudio * 0.18f))
-                val ringPath = buildOrganicPath(
-                    cx = cx,
-                    cy = cy,
-                    baseRadius = ringR,
-                    phase = phase * 0.75f + r * 0.6f,
-                    ripple = effRipple * 0.45f,
-                    lobes = 5f,
-                    seedOffset = r * 2.1f,
-                )
-                drawPath(
-                    path = ringPath,
-                    color = BurnishedAmber.copy(alpha = (1f - wave) * amber * (0.20f + smoothAudio * 0.16f)),
-                    style = Stroke(width = minDim * 0.0046f),
-                )
-            }
+        val cosY = cos(yaw)
+        val sinY = sin(yaw)
+        val cosP = cos(pitch)
+        val sinP = sin(pitch)
+
+        val effNoise = noiseAmp + smoothAudio * (if (status == AssistantStatus.LISTENING) 0.22f else 0.16f) +
+            disturbEnergy * 0.18f
+        val timeFreq = when (status) {
+            AssistantStatus.PROCESSING -> elapsed * 3.4f
+            AssistantStatus.SPEAKING -> elapsed * 2.8f
+            AssistantStatus.LISTENING -> elapsed * 2.5f
+            AssistantStatus.WAKE_DETECTED -> elapsed * 3.8f
+            else -> elapsed * 1.0f
         }
+        val fov = 2.6f
+        val count = sphere.count
+        val xs = sphere.x
+        val ys = sphere.y
+        val zs = sphere.z
+        val seeds = sphere.seed
 
-        // 4. Sleek orbiting vortex arcs when processing / thinking
-        if (status == AssistantStatus.PROCESSING) {
-            val arcR = baseR * 1.24f
-            val topLeft = Offset(cx - arcR, cy - arcR)
-            val arcSize = Size(arcR * 2f, arcR * 2f)
-            val baseAngle = elapsedSeconds * 115f
-            for (i in 0..2) {
-                drawArc(
-                    color = if (i == 0) BurnishedAmber.copy(alpha = 0.78f) else AlabasterBone.copy(alpha = 0.24f),
-                    startAngle = baseAngle + i * 120f,
-                    sweepAngle = if (i == 0) 76f else 48f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = minDim * 0.0065f, cap = StrokeCap.Round),
-                )
-            }
-        }
+        val dotScale = minDim * 0.0052f
+        val inactiveBase = Color(0xFF5A5751)
 
-        // 5. Outer volumetric obsidian-ferrofluid body
-        val outerPath = buildOrganicPath(
-            cx = cx,
-            cy = cy,
-            baseRadius = baseR,
-            phase = phase,
-            ripple = effRipple,
-            lobes = lobes,
-            seedOffset = 0f,
-        )
+        // 3. Draw 3D projected particles (depth-attenuated brightness & size)
+        for (i in 0 until count) {
+            val bx = xs[i]
+            val by = ys[i]
+            val bz = zs[i]
 
-        if (strokeOnly > 0.5f) {
-            drawPath(path = outerPath, color = Color(0xFF161619).copy(alpha = 0.90f))
-            drawPath(
-                path = outerPath,
-                color = ContourRim,
-                style = Stroke(width = minDim * 0.006f),
-            )
-            return@Canvas
-        }
+            // Keep hollow silhouette for PERMISSION_REQUIRED
+            if (ringOnly > 0.5f && bz < -0.25f) continue
 
-        // Solid matte anodized pebble for INACTIVE (cleaner than thin wireframe rings)
-        if (status == AssistantStatus.INACTIVE && amber < 0.03f) {
-            drawPath(
-                path = outerPath,
-                brush = Brush.radialGradient(
-                    0.0f to Color(0xFF34322F),
-                    0.48f to Color(0xFF1F1F22),
-                    0.88f to Color(0xFF141416),
-                    1.0f to Color(0xFF101012),
-                    center = Offset(cx - baseR * 0.28f, cy - baseR * 0.30f),
-                    radius = baseR * 1.28f,
-                ),
-            )
-            drawPath(
-                path = outerPath,
-                color = MattePebbleRim,
-                style = Stroke(width = minDim * 0.0055f),
-            )
-            clipPath(outerPath) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0.0f to AlabasterBone.copy(alpha = 0.08f),
-                        0.6f to Color.Transparent,
-                        center = Offset(cx - baseR * 0.28f, cy - baseR * 0.32f),
-                        radius = baseR * 0.72f,
-                    ),
-                    radius = baseR * 0.72f,
-                    center = Offset(cx - baseR * 0.28f, cy - baseR * 0.32f),
-                )
-            }
-            return@Canvas
-        }
-
-        drawPath(
-            path = outerPath,
-            brush = Brush.radialGradient(
-                0.0f to Color(0xFF423626),
-                0.45f to Color(0xFF211E18),
-                1.0f to Color(0xFF11100E),
-                center = Offset(cx - baseR * 0.28f, cy - baseR * 0.30f),
-                radius = baseR * 1.30f,
-            ),
-        )
-
-        drawPath(
-            path = outerPath,
-            color = AlabasterBone.copy(alpha = 0.20f + amber * 0.14f + smoothAudio * 0.14f),
-            style = Stroke(width = minDim * 0.0052f),
-        )
-
-        // 6. Sculptural silk folds & subsurface amber caustics clipped inside main contour
-        clipPath(outerPath) {
-            val layers = if (status == AssistantStatus.PROCESSING) 3 else 4
-            for (i in 0 until layers) {
-                val f = i.toFloat() / layers
-                val swirl = if (status == AssistantStatus.PROCESSING) 1.75f else 0.9f
-                val ox = cos(phase * swirl + i * 1.57f) * baseR * (0.12f + f * 0.08f)
-                val oy = sin(phase * (swirl * 0.85f) + i * 1.30f) * baseR * (0.12f + f * 0.06f)
-                val lr = baseR * (0.86f - f * 0.16f)
-                val layerPath = buildOrganicPath(
-                    cx = cx + ox,
-                    cy = cy + oy,
-                    baseRadius = lr,
-                    phase = phase * (1.15f + f * 0.45f),
-                    ripple = effRipple * 1.15f,
-                    lobes = (lobes - (i % 2)).coerceAtLeast(3f),
-                    seedOffset = i * 1.45f,
-                )
-
-                val coreAlpha = amber * (if (i == layers - 1) 0.68f else 0.26f)
-                drawPath(
-                    path = layerPath,
-                    brush = Brush.radialGradient(
-                        0.0f to BurnishedAmber.copy(alpha = coreAlpha),
-                        0.45f to AmberDeep.copy(alpha = amber * 0.32f),
-                        1.0f to ObsidianCanvas.copy(alpha = 0f),
-                        center = Offset(cx + ox - lr * 0.2f, cy + oy - lr * 0.15f),
-                        radius = lr,
-                    ),
-                )
-
-                val rimAlpha = (0.18f + smoothAudio * 0.22f) * (1f - f * 0.55f)
-                drawPath(
-                    path = layerPath,
-                    color = AlabasterBone.copy(alpha = rimAlpha),
-                    style = Stroke(width = minDim * (if (i == 0) 0.0052f else 0.003f)),
-                )
+            // Lightweight harmonic 3D displacement field (no GC, smooth organic flow)
+            val disp = if (effNoise > 0.01f) {
+                val n1 = sin(bx * 3.8f + timeFreq + seeds[i]) * cos(by * 3.5f - timeFreq * 0.8f)
+                val n2 = sin(bz * 4.2f + timeFreq * 1.2f)
+                val swirl = if (status == AssistantStatus.PROCESSING) {
+                    sin(by * 7.5f - elapsed * 4.5f) * 0.45f
+                } else {
+                    0f
+                }
+                1f + (n1 * 0.65f + n2 * 0.35f + swirl) * effNoise
+            } else {
+                1f
             }
 
-            // 7. Inner burnished amber ember core
-            val coreR = baseR * (0.32f + smoothAudio * 0.20f)
+            val px = bx * disp
+            val py = by * disp
+            val pz = bz * disp
+
+            // Rotate Y (yaw) then X (pitch)
+            val rx = px * cosY + pz * sinY
+            val rz1 = -px * sinY + pz * cosY
+            val ry = py * cosP - rz1 * sinP
+            val rz = py * sinP + rz1 * cosP
+
+            val depth = (rz + 1f) * 0.5f // 0 (back) .. 1 (front)
+            val perspective = fov / (fov - rz * 0.72f)
+            val sx = cx + rx * baseR * perspective
+            val sy = cy + ry * baseR * perspective
+
+            // Back-hemisphere particles dimmer & smaller for true 3D volumetric illusion.
+            val alpha = when {
+                ringOnly > 0.5f -> (0.14f + depth * 0.34f).coerceIn(0f, 1f)
+                amberMix < 0.05f -> (0.08f + depth * 0.28f).coerceIn(0f, 1f)
+                else -> (0.10f + depth * 0.68f + smoothAudio * depth * 0.22f).coerceIn(0f, 1f)
+            }
+            val dotR = dotScale * (0.45f + depth * 0.85f) * (1f + smoothAudio * 0.28f)
+
+            val particleColor = when {
+                ringOnly > 0.5f -> ContourRim.copy(alpha = alpha)
+                amberMix < 0.05f -> inactiveBase.copy(alpha = alpha)
+                status == AssistantStatus.PROCESSING && kotlin.math.abs(ry) < 0.22f ->
+                    AlabasterBone.copy(alpha = alpha)
+                depth > 0.82f && (status == AssistantStatus.SPEAKING || status == AssistantStatus.WAKE_DETECTED) ->
+                    AlabasterBone.copy(alpha = alpha)
+                else -> lerpColor(AmberDeep, BurnishedAmber, (depth * 0.85f + amberMix * 0.3f).coerceIn(0f, 1f))
+                    .copy(alpha = alpha)
+            }
+
             drawCircle(
-                brush = Brush.radialGradient(
-                    0.00f to AlabasterBone.copy(alpha = amber * 0.52f),
-                    0.32f to BurnishedAmber.copy(alpha = amber * 0.64f),
-                    0.75f to AmberDeep.copy(alpha = amber * 0.22f),
-                    1.00f to Color.Transparent,
-                    center = Offset(cx, cy),
-                    radius = coreR,
-                ),
-                radius = coreR,
-                center = Offset(cx, cy),
+                color = particleColor,
+                radius = dotR,
+                center = Offset(sx, sy),
             )
         }
     }
 }
 
-private fun buildOrganicPath(
-    cx: Float,
-    cy: Float,
-    baseRadius: Float,
-    phase: Float,
-    ripple: Float,
-    lobes: Float,
-    seedOffset: Float,
-): Path {
-    val steps = 96
-    val xs = FloatArray(steps + 1)
-    val ys = FloatArray(steps + 1)
-    val twoPi = (2.0 * PI).toFloat()
+private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
+    red = a.red + (b.red - a.red) * t,
+    green = a.green + (b.green - a.green) * t,
+    blue = a.blue + (b.blue - a.blue) * t,
+    alpha = 1f,
+)
 
-    for (i in 0..steps) {
-        val a = (i.toFloat() / steps) * twoPi
-        val w1 = sin(a * lobes + phase * 1.1f + seedOffset) * 0.55f
-        val w2 = cos(a * (lobes + 2f) - phase * 0.78f + seedOffset * 1.7f) * 0.30f
-        val w3 = sin(a * 2f + phase * 0.45f - seedOffset * 0.8f) * 0.15f
-        val r = baseRadius * (1f + (w1 + w2 + w3) * ripple * 0.24f)
-        xs[i] = cx + cos(a) * r
-        ys[i] = cy + sin(a) * r
-    }
+private class FibonacciSphere(
+    val count: Int,
+    val x: FloatArray,
+    val y: FloatArray,
+    val z: FloatArray,
+    val seed: FloatArray,
+) {
+    companion object {
+        fun create(count: Int): FibonacciSphere {
+            val xs = FloatArray(count)
+            val ys = FloatArray(count)
+            val zs = FloatArray(count)
+            val seeds = FloatArray(count)
+            val goldenAngle = (PI * (3.0 - sqrt(5.0))).toFloat()
 
-    return Path().apply {
-        moveTo(xs[0], ys[0])
-        for (i in 1..steps) {
-            val mx = (xs[i - 1] + xs[i]) * 0.5f
-            val my = (ys[i - 1] + ys[i]) * 0.5f
-            quadraticTo(xs[i - 1], ys[i - 1], mx, my)
+            for (i in 0 until count) {
+                val t = (i + 0.5f) / count.toFloat()
+                val phi = acos(1f - 2f * t)
+                val theta = goldenAngle * i
+                val sinPhi = sin(phi)
+                xs[i] = cos(theta) * sinPhi
+                ys[i] = cos(phi)
+                zs[i] = sin(theta) * sinPhi
+                seeds[i] = (i * 0.37f) % 6.28318f
+            }
+            return FibonacciSphere(count, xs, ys, zs, seeds)
         }
-        close()
     }
 }

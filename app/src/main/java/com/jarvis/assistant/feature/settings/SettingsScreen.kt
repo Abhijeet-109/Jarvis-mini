@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.core.model.AssistantState
+import com.jarvis.assistant.data.local.CartesiaConfig
 import com.jarvis.assistant.ui.components.ChevronRightIcon
 import com.jarvis.assistant.ui.components.InlineStatusStrip
 import com.jarvis.assistant.ui.components.JarvisSubTopBar
@@ -77,6 +78,8 @@ fun SettingsScreen(
     onSttRowClick: () -> Unit,
     onSelectTtsVoice: (String) -> Unit,
     onPreviewTtsVoice: (String) -> Unit,
+    onSaveCartesiaConfig: (primaryKey: String?, backupKey: String?, voiceId: String, modelId: String) -> Unit = { _, _, _, _ -> },
+    onPreviewCartesiaVoice: () -> Unit = {},
     onWakeSensitivityChanged: (Float) -> Unit,
     onValidateWakePhrase: (String) -> WakePhraseResult = {
         WakePhraseResult(it, listOf(WakePhraseTokenizer.DEFAULT_ENCODED_SPEC))
@@ -99,6 +102,7 @@ fun SettingsScreen(
     var showTtsVoiceDialog by remember { mutableStateOf(false) }
     var showRealmeGuideDialog by remember { mutableStateOf(false) }
     var showWakePhraseDialog by remember { mutableStateOf(false) }
+    var showCartesiaDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -318,6 +322,60 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(18.dp))
+            SectionEyebrow("CARTESIA VOICE (NATURAL TTS)")
+            SettingsGroup {
+                val activePreset = CartesiaConfig.PRESETS
+                    .firstOrNull { it.voiceId.equals(state.cartesiaVoiceId, ignoreCase = true) }
+                    ?.name ?: "Custom"
+                SettingRow(
+                    title = "Butler voice & failover keys",
+                    subtitle = "$activePreset (${state.cartesiaModelId}) · ${state.cartesiaActiveSource}",
+                    onClick = { showCartesiaDialog = true },
+                    trailing = {
+                        ValueChevron(
+                            text = when {
+                                state.cartesiaPrimaryKeySet && state.cartesiaBackupKeySet -> "2 keys"
+                                state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet -> "1 key"
+                                else -> "Fallback"
+                            },
+                            isConfigured = state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet,
+                        )
+                    },
+                )
+                GroupDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = state.cartesiaPreviewStatus
+                            ?: "Primary → Backup key → Android offline fallback",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAsh,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, HairlineRule, RoundedCornerShape(8.dp))
+                            .clickable(onClick = onPreviewCartesiaVoice)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = "Preview",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BurnishedAmber,
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
             SectionEyebrow("BACKEND CONNECTION (N8N)")
             SettingsGroup {
                 SettingRow(
@@ -471,6 +529,102 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAuthDialog = false }) {
+                    Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
+    }
+
+    if (showCartesiaDialog) {
+        var primaryDraft by remember { mutableStateOf("") }
+        var backupDraft by remember { mutableStateOf("") }
+        var voiceIdDraft by remember { mutableStateOf(state.cartesiaVoiceId) }
+        var modelIdDraft by remember { mutableStateOf(state.cartesiaModelId) }
+        AlertDialog(
+            onDismissRequest = { showCartesiaDialog = false },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Cartesia Natural Voice", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Keys are encrypted on-device with Android Keystore. Leave a key blank to keep the saved one.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAsh,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CartesiaConfig.PRESETS.forEach { preset ->
+                            val selected = voiceIdDraft.equals(preset.voiceId, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (selected) BurnishedAmber.copy(alpha = 0.16f) else ObsidianCanvas)
+                                    .border(
+                                        1.dp,
+                                        if (selected) BurnishedAmber else HairlineRule,
+                                        RoundedCornerShape(999.dp),
+                                    )
+                                    .clickable { voiceIdDraft = preset.voiceId }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = preset.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) AlabasterBone else MutedAsh,
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = primaryDraft,
+                        onValueChange = { primaryDraft = it },
+                        label = { Text(if (state.cartesiaPrimaryKeySet) "Primary API Key (saved)" else "Primary API Key") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        colors = darkFieldColors(),
+                    )
+                    OutlinedTextField(
+                        value = backupDraft,
+                        onValueChange = { backupDraft = it },
+                        label = { Text(if (state.cartesiaBackupKeySet) "Backup API Key (saved)" else "Backup API Key (2nd acct)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        colors = darkFieldColors(),
+                    )
+                    OutlinedTextField(
+                        value = voiceIdDraft,
+                        onValueChange = { voiceIdDraft = it },
+                        label = { Text("Voice ID (Benedict default)") },
+                        singleLine = true,
+                        colors = darkFieldColors(),
+                    )
+                    OutlinedTextField(
+                        value = modelIdDraft,
+                        onValueChange = { modelIdDraft = it },
+                        label = { Text("Model ID") },
+                        singleLine = true,
+                        colors = darkFieldColors(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSaveCartesiaConfig(
+                        primaryDraft.takeIf { it.isNotBlank() },
+                        backupDraft.takeIf { it.isNotBlank() },
+                        voiceIdDraft,
+                        modelIdDraft,
+                    )
+                    showCartesiaDialog = false
+                }) {
+                    Text("Save", color = BurnishedAmber)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCartesiaDialog = false }) {
                     Text("Cancel", color = MutedAsh)
                 }
             },

@@ -45,6 +45,15 @@ class HomeViewModel(
 
     fun previewTtsVoice(voiceId: String) = coordinator.previewTtsVoice(voiceId)
 
+    fun saveCartesiaConfig(
+        primaryApiKey: String?,
+        backupApiKey: String?,
+        voiceId: String,
+        modelId: String,
+    ) = coordinator.saveCartesiaConfig(primaryApiKey, backupApiKey, voiceId, modelId)
+
+    fun previewCartesiaVoice() = coordinator.previewCartesiaVoice()
+
     fun updateWakeSensitivity(value: Float) = coordinator.updateWakeSensitivity(value)
 
     fun validateWakePhrase(phrase: String): WakePhraseResult = coordinator.validateWakePhrase(phrase)

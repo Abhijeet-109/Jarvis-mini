@@ -145,6 +145,8 @@ class MainActivity : ComponentActivity() {
                         onSttRowClick = ::openVoiceInputSettings,
                         onSelectTtsVoice = viewModel::selectTtsVoice,
                         onPreviewTtsVoice = viewModel::previewTtsVoice,
+                        onSaveCartesiaConfig = viewModel::saveCartesiaConfig,
+                        onPreviewCartesiaVoice = viewModel::previewCartesiaVoice,
                         onWakeSensitivityChanged = viewModel::updateWakeSensitivity,
                         onValidateWakePhrase = viewModel::validateWakePhrase,
                         onSaveWakePhrase = viewModel::saveWakePhrase,

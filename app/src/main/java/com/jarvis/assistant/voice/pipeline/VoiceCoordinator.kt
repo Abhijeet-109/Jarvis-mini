@@ -7,12 +7,15 @@ import com.jarvis.assistant.core.model.HistoryItem
 import com.jarvis.assistant.core.model.JarvisRoute
 import com.jarvis.assistant.data.local.BackendConfig
 import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.local.CartesiaConfig
+import com.jarvis.assistant.data.local.CartesiaConfigStore
 import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEvent
+import com.jarvis.assistant.voice.tts.CartesiaTextToSpeechEngine
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
 import com.jarvis.assistant.voice.wakeword.WakePhraseResult
 import com.jarvis.assistant.voice.wakeword.WakePhraseTokenizer
@@ -49,6 +52,7 @@ class VoiceCoordinator(
     private val ttsEngine: TextToSpeechEngine? = null,
     private val backendConfigStore: BackendConfigStore? = null,
     private val backendClient: JarvisBackendClient? = null,
+    private val cartesiaConfigStore: CartesiaConfigStore? = null,
     private val historyRepository: HistoryRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val isDeviceLockedProvider: () -> Boolean = { false },
@@ -122,6 +126,22 @@ class VoiceCoordinator(
                             availableTtsVoices = voices,
                             ttsEngineLabel = engine.displayName,
                         )
+                    }
+                }
+            }
+            if (engine is CartesiaTextToSpeechEngine) {
+                scope.launch {
+                    engine.liveAmplitude.collect { amp ->
+                        if (pipelineState == VoicePipelineState.SPEAKING && amp > 0.01f) {
+                            _uiState.update { current ->
+                                current.copy(audioLevel = current.audioLevel * 0.35f + amp * 0.65f)
+                            }
+                        }
+                    }
+                }
+                scope.launch {
+                    engine.activeSourceLabel.collect { src ->
+                        _uiState.update { it.copy(cartesiaActiveSource = src, ttsEngineLabel = engine.displayName) }
                     }
                 }
             }
@@ -373,6 +393,47 @@ class VoiceCoordinator(
 
     fun previewTtsVoice(voiceId: String) {
         ttsEngine?.previewVoice(voiceId)
+    }
+
+    fun saveCartesiaConfig(
+        primaryApiKey: String?,
+        backupApiKey: String?,
+        voiceId: String,
+        modelId: String,
+    ) {
+        val store = cartesiaConfigStore ?: return
+        val current = store.load()
+        val updated = current.copy(
+            primaryApiKey = if (primaryApiKey != null) primaryApiKey.trim() else current.primaryApiKey,
+            backupApiKey = if (backupApiKey != null) backupApiKey.trim() else current.backupApiKey,
+            voiceId = voiceId.trim().ifBlank { CartesiaConfig.DEFAULT_VOICE_ID },
+            modelId = modelId.trim().ifBlank { CartesiaConfig.DEFAULT_MODEL_ID },
+        )
+        store.save(updated)
+        (ttsEngine as? CartesiaTextToSpeechEngine)?.reloadConfig()
+        _uiState.update {
+            it.copy(
+                cartesiaPrimaryKeySet = updated.hasPrimaryKey,
+                cartesiaBackupKeySet = updated.hasBackupKey,
+                cartesiaVoiceId = updated.voiceId,
+                cartesiaModelId = updated.modelId,
+                ttsEngineLabel = ttsEngine?.displayName ?: it.ttsEngineLabel,
+                cartesiaPreviewStatus = null,
+            )
+        }
+    }
+
+    fun previewCartesiaVoice() {
+        val cartesia = ttsEngine as? CartesiaTextToSpeechEngine
+        if (cartesia == null) {
+            _uiState.update { it.copy(cartesiaPreviewStatus = "Cartesia engine unavailable.") }
+            return
+        }
+        cartesia.previewCartesia { status ->
+            scope.launch {
+                _uiState.update { it.copy(cartesiaPreviewStatus = status) }
+            }
+        }
     }
 
     fun onVoiceInputSettingsUnavailable() {
@@ -1125,15 +1186,20 @@ class VoiceCoordinator(
 
     private fun startSpeakingCadence() {
         speakingPulseJob?.cancel()
+        val cartesiaEngine = ttsEngine as? CartesiaTextToSpeechEngine
         speakingPulseJob = scope.launch {
             var t = 0f
             while (true) {
-                val env = (0.45f + 0.35f * sin(t * 5.2f) + 0.15f * sin(t * 9.7f)).coerceIn(0.15f, 0.95f)
-                _uiState.update { current ->
-                    if (current.status == AssistantStatus.SPEAKING) {
-                        current.copy(audioLevel = env)
-                    } else {
-                        current
+                // Only run fallback cadence when live Cartesia PCM amplitude is not active.
+                val liveAmp = cartesiaEngine?.liveAmplitude?.value ?: 0f
+                if (liveAmp <= 0.01f) {
+                    val env = (0.45f + 0.35f * sin(t * 5.2f) + 0.15f * sin(t * 9.7f)).coerceIn(0.15f, 0.95f)
+                    _uiState.update { current ->
+                        if (current.status == AssistantStatus.SPEAKING) {
+                            current.copy(audioLevel = env)
+                        } else {
+                            current
+                        }
                     }
                 }
                 delay(48L)
