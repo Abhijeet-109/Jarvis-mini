@@ -32,7 +32,7 @@ class VoiceStateMachineTest {
         assertEquals(VoicePipelineState.WAKE_DETECTED, t2.nextState)
         assertTrue(t2.effects.contains(VoiceEffect.StopWakeWord))
         assertTrue(t2.effects.contains(VoiceEffect.PlayChime(shortMode = false)))
-        assertTrue(t2.effects.contains(VoiceEffect.SpeakWakeAck("Yes, sir")))
+        assertTrue(t2.effects.contains(VoiceEffect.SpeakWakeAck(VoiceEffect.DEFAULT_WAKE_ACK)))
         assertFalse(t2.effects.any { it is VoiceEffect.StartStt })
         assertFalse(t2.effects.contains(VoiceEffect.StartWakeWord))
 
@@ -71,7 +71,7 @@ class VoiceStateMachineTest {
         assertTrue(t5.effects.contains(VoiceEffect.CancelStt))
         assertTrue(t5.effects.contains(VoiceEffect.SpeakReply("You have two tasks, sir.")))
 
-        // 6. TTS finishes -> 6s follow-up window without wake word
+        // 6. TTS finishes -> 12s continuous conversation window without wake word
         val t6 = sm.reduce(
             current = t5.nextState,
             event = VoiceEvent.TtsFinished,
@@ -80,7 +80,7 @@ class VoiceStateMachineTest {
         )
         assertEquals(VoicePipelineState.FOLLOW_UP_LISTENING, t6.nextState)
         assertTrue(t6.effects.contains(VoiceEffect.StopWakeWord))
-        assertTrue(t6.effects.contains(VoiceEffect.StartFollowUpTimer(6_000L)))
+        assertTrue(t6.effects.contains(VoiceEffect.StartFollowUpTimer(12_000L)))
         assertTrue(t6.effects.contains(VoiceEffect.StartStt(isFollowUp = true)))
 
         // 7. Follow-up timeout -> back to wake detection
@@ -195,6 +195,34 @@ class VoiceStateMachineTest {
         assertTrue(t.effects.contains(VoiceEffect.StopWakeWord))
         assertTrue(t.effects.contains(VoiceEffect.CancelStt))
         assertTrue(t.effects.contains(VoiceEffect.StopTts))
+    }
+
+    @Test
+    fun followUpExitPhrase_returnsQuietlyToWakeStandbyWithoutBackendCall() {
+        val t = sm.reduce(
+            current = VoicePipelineState.FOLLOW_UP_LISTENING,
+            event = VoiceEvent.SpeechFinal("Thanks, that's all"),
+            hasPermission = true,
+            wakeWordEnabled = true,
+        )
+        // Single exit phrase checks
+        assertTrue(ConversationEndDetector.isExitPhrase("thanks"))
+        assertTrue(ConversationEndDetector.isExitPhrase("That's all."))
+        assertTrue(ConversationEndDetector.isExitPhrase("go to sleep"))
+        assertFalse(ConversationEndDetector.isExitPhrase("what are my tasks"))
+
+        // Exact phrase transitions back without sending to backend
+        val stop = sm.reduce(
+            current = VoicePipelineState.FOLLOW_UP_LISTENING,
+            event = VoiceEvent.SpeechFinal("Thanks!"),
+            hasPermission = true,
+            wakeWordEnabled = true,
+        )
+        assertEquals(VoicePipelineState.IDLE_WAKE_LISTENING, stop.nextState)
+        assertFalse(stop.effects.any { it is VoiceEffect.SendToBackend })
+        assertTrue(stop.effects.contains(VoiceEffect.StartWakeWord))
+        // Keep test compiler happy on t
+        assertEquals(VoicePipelineState.PROCESSING, t.nextState)
     }
 
     @Test

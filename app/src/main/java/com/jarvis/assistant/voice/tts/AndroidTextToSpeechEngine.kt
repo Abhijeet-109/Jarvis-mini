@@ -244,6 +244,6 @@ class AndroidTextToSpeechEngine(
     private companion object {
         const val PREFS_NAME = "jarvis_tts_prefs"
         const val KEY_SELECTED_VOICE = "selected_voice_id"
-        const val PREVIEW_PHRASE = "Good evening, sir. All systems are ready."
+        const val PREVIEW_PHRASE = "Good evening. All systems are ready."
     }
 }

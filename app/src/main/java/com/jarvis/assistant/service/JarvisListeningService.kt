@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -56,8 +58,10 @@ class JarvisListeningService : Service() {
 
     private val recordingCallback = object : AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
-            val ownUid = android.os.Process.myUid()
-            // On Android 10+, configs visible to us with another active recording indicate contention.
+            // Do not mistake our own SpeechRecognizer (com.google.android.tts) handoff for another app.
+            val currentStatus = coordinator.uiState.value.status
+            if (currentStatus != AssistantStatus.IDLE) return
+
             val otherAppUsingMic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 configs.any { it.isClientSilenced }
             } else {
@@ -74,8 +78,6 @@ class JarvisListeningService : Service() {
                 }
                 updateNotification()
             }
-            // Also keep wake lock aligned with actual uid activity.
-            if (ownUid < 0) return
         }
     }
 
@@ -228,11 +230,15 @@ class JarvisListeningService : Service() {
     private fun observeCoordinatorState() {
         stateObserverJob?.cancel()
         stateObserverJob = serviceScope.launch {
-            coordinator.uiState.collect {
-                if (isInForeground) {
-                    updateNotification()
+            // Only update the notification when meaningful state changes (prevents 15Hz audioLevel spam!).
+            coordinator.uiState
+                .map { Triple(it.status, it.backgroundServicePaused, it.followUpActive) }
+                .distinctUntilChanged()
+                .collect {
+                    if (isInForeground) {
+                        updateNotification()
+                    }
                 }
-            }
         }
     }
 
@@ -243,7 +249,8 @@ class JarvisListeningService : Service() {
         val text = when {
             userPaused -> "Paused — tap Resume to listen"
             systemPausedReason != null -> systemPausedReason!!
-            state.status == AssistantStatus.WAKE_DETECTED -> "Waking — Yes, sir"
+            state.status == AssistantStatus.WAKE_DETECTED -> "Listening — go ahead"
+            state.status == AssistantStatus.LISTENING && state.followUpActive -> "Listening — keep talking"
             state.status == AssistantStatus.LISTENING -> "Listening..."
             state.status == AssistantStatus.PROCESSING -> "Thinking..."
             state.status == AssistantStatus.SPEAKING -> "Speaking..."

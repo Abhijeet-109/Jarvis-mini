@@ -491,7 +491,7 @@ private fun WakeDetectedCopy() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Yes, sir",
+            text = "Go ahead",
             style = MaterialTheme.typography.headlineSmall,
             color = AlabasterBone,
         )

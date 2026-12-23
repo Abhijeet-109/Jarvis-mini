@@ -89,6 +89,7 @@ class VoiceCoordinator(
     private var processingJob: Job? = null
     private var speakingPulseJob: Job? = null
     private var followUpTimerJob: Job? = null
+    private var followUpDeadlineMs: Long = 0L
     private var transientWarningActive: Boolean = false
 
     init {
@@ -452,7 +453,7 @@ class VoiceCoordinator(
                     isPreviewMode = true,
                     audioLevel = 0.35f,
                     followUpActive = false,
-                    statusMessage = "Yes, sir",
+                    statusMessage = VoiceEffect.DEFAULT_WAKE_ACK,
                 )
                 AssistantStatus.LISTENING -> it.copy(
                     status = AssistantStatus.LISTENING,
@@ -569,7 +570,7 @@ class VoiceCoordinator(
                     audioLevel = 0.28f,
                     liveTranscript = "",
                     noticeBanner = null,
-                    statusMessage = "Yes, sir",
+                    statusMessage = VoiceEffect.DEFAULT_WAKE_ACK,
                 )
                 VoicePipelineState.LISTENING -> current.copy(
                     status = AssistantStatus.LISTENING,
@@ -584,7 +585,7 @@ class VoiceCoordinator(
                     liveTranscript = "",
                     audioLevel = 0.08f,
                     noticeBanner = null,
-                    statusMessage = "Follow-up · no wake word needed",
+                    statusMessage = "Listening · just keep talking",
                 )
                 VoicePipelineState.PROCESSING -> current.copy(
                     status = AssistantStatus.PROCESSING,
@@ -651,9 +652,10 @@ class VoiceCoordinator(
             is VoiceEffect.StartStt -> {
                 val pendingChime = activeFlowJob
                 activeFlowJob = scope.launch {
-                    // Wait for short chime to finish if coming from one-breath wake word.
                     if (!effect.isFollowUp) {
                         pendingChime?.join()
+                        // Brief settle delay after AudioRecord release prevents Android AudioPolicy silenced overlap.
+                        delay(POST_MIC_RELEASE_SETTLE_MS)
                     }
                     startSttInternal(effect.isFollowUp)
                 }
@@ -674,11 +676,13 @@ class VoiceCoordinator(
             }
             is VoiceEffect.StartFollowUpTimer -> {
                 followUpTimerJob?.cancel()
+                followUpDeadlineMs = System.currentTimeMillis() + effect.durationMs
                 followUpTimerJob = scope.launch {
                     delay(effect.durationMs)
                     if (pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING &&
                         _uiState.value.liveTranscript.isBlank()
                     ) {
+                        followUpDeadlineMs = 0L
                         dispatch(VoiceEvent.FollowUpTimeout)
                     }
                 }
@@ -686,6 +690,7 @@ class VoiceCoordinator(
             VoiceEffect.CancelFollowUpTimer -> {
                 followUpTimerJob?.cancel()
                 followUpTimerJob = null
+                followUpDeadlineMs = 0L
             }
             is VoiceEffect.EmitNotice -> {
                 _uiState.update { it.copy(noticeBanner = effect.message) }
@@ -818,6 +823,22 @@ class VoiceCoordinator(
                     is SpeechToTextEvent.Error -> {
                         val isTimeout = event.message.contains("No speech", ignoreCase = true) ||
                             event.message.contains("Didn't catch", ignoreCase = true)
+                        // Android's SpeechRecognizer often times out after ~2-3s of silence.
+                        // Keep the real 12s conversation window alive by re-arming seamlessly.
+                        val remainingMs = followUpDeadlineMs - System.currentTimeMillis()
+                        if (isFollowUp && isTimeout &&
+                            pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING &&
+                            remainingMs > 1_200L
+                        ) {
+                            activeFlowJob?.cancel()
+                            activeFlowJob = scope.launch {
+                                delay(FOLLOW_UP_REARM_DELAY_MS)
+                                if (pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING) {
+                                    startSttInternal(isFollowUp = true)
+                                }
+                            }
+                            return@launch
+                        }
                         dispatch(VoiceEvent.SpeechError(event.message, isTimeoutOrNoMatch = isTimeout))
                     }
                 }
@@ -830,7 +851,7 @@ class VoiceCoordinator(
         if (client == null || !currentConfig.isConfigured) {
             dispatch(
                 VoiceEvent.BackendReply(
-                    reply = "Add your Jarvis API key in Settings to connect Mini Jarvis, sir.",
+                    reply = "Add your Jarvis API key in Settings to connect Mini Jarvis.",
                     title = "Not connected",
                     tag = "setup needed",
                 ),
@@ -985,6 +1006,8 @@ class VoiceCoordinator(
 
     companion object {
         const val POST_WAKE_ACK_GUARD_MS = 120L
-        const val POST_TTS_ECHO_GUARD_MS = 250L
+        const val POST_TTS_ECHO_GUARD_MS = 280L
+        const val POST_MIC_RELEASE_SETTLE_MS = 80L
+        const val FOLLOW_UP_REARM_DELAY_MS = 180L
     }
 }

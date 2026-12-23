@@ -6,7 +6,7 @@ package com.jarvis.assistant.voice.pipeline
  * Strict mutual exclusion invariant:
  * - Wake-word detection runs ONLY in [IDLE_WAKE_LISTENING].
  * - [android.speech.SpeechRecognizer] runs ONLY in [LISTENING] and [FOLLOW_UP_LISTENING].
- * - [android.speech.tts.TextToSpeech] runs ONLY in [WAKE_DETECTED] (for "Yes, sir") and [SPEAKING].
+ * - [android.speech.tts.TextToSpeech] runs ONLY in [WAKE_DETECTED] (for brief ack) and [SPEAKING].
  * - Entering any state other than [IDLE_WAKE_LISTENING] always stops wake-word detection.
  */
 enum class VoicePipelineState {
@@ -18,6 +18,43 @@ enum class VoicePipelineState {
     PROCESSING,
     SPEAKING,
     FOLLOW_UP_LISTENING,
+}
+
+/**
+ * Recognizes brief natural phrases that end a multi-turn conversation window
+ * so Jarvis returns quietly to wake-word standby without calling the backend.
+ */
+object ConversationEndDetector {
+    private val exitPhrases = setOf(
+        "stop",
+        "cancel",
+        "done",
+        "bye",
+        "goodbye",
+        "thanks",
+        "thank you",
+        "thanks jarvis",
+        "thank you jarvis",
+        "never mind",
+        "nevermind",
+        "that's all",
+        "thats all",
+        "nothing",
+        "nothing else",
+        "no thanks",
+        "go to sleep",
+        "sleep",
+        "dismiss",
+    )
+
+    fun isExitPhrase(utterance: String): Boolean {
+        val normalized = utterance
+            .lowercase()
+            .replace(Regex("""[^\w\s']"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        return normalized in exitPhrases
+    }
 }
 
 sealed interface VoiceEvent {
@@ -46,7 +83,7 @@ sealed interface VoiceEffect {
     data object StartWakeWord : VoiceEffect
     data object StopWakeWord : VoiceEffect
     data class PlayChime(val shortMode: Boolean) : VoiceEffect
-    data class SpeakWakeAck(val text: String = "Yes, sir") : VoiceEffect
+    data class SpeakWakeAck(val text: String = DEFAULT_WAKE_ACK) : VoiceEffect
     data class StartStt(val isFollowUp: Boolean) : VoiceEffect
     data object StopStt : VoiceEffect
     data object CancelStt : VoiceEffect
@@ -64,7 +101,8 @@ sealed interface VoiceEffect {
     ) : VoiceEffect
 
     companion object {
-        const val FOLLOW_UP_WINDOW_MS = 6_000L
+        const val DEFAULT_WAKE_ACK = "Go ahead"
+        const val FOLLOW_UP_WINDOW_MS = 12_000L
     }
 }
 
@@ -74,7 +112,7 @@ data class VoiceTransition(
 )
 
 /**
- * Deterministic finite state machine for the Stage 1/2 voice pipeline.
+ * Deterministic finite state machine for the Jarvis multi-turn voice pipeline.
  */
 class VoiceStateMachine {
 
@@ -152,14 +190,14 @@ class VoiceStateMachine {
                         ),
                     )
                 } else {
-                    // Standard wake flow: release KWS -> chime + "Yes, sir" -> STT.
+                    // Standard wake flow: release KWS -> chime + natural ack -> STT.
                     VoiceTransition(
                         VoicePipelineState.WAKE_DETECTED,
                         listOf(
                             VoiceEffect.StopWakeWord,
                             VoiceEffect.CancelFollowUpTimer,
                             VoiceEffect.PlayChime(shortMode = false),
-                            VoiceEffect.SpeakWakeAck("Yes, sir"),
+                            VoiceEffect.SpeakWakeAck(VoiceEffect.DEFAULT_WAKE_ACK),
                         ),
                     )
                 }
@@ -225,6 +263,11 @@ class VoiceStateMachine {
                 if (cleaned.isEmpty()) {
                     return returnToRest(restingState)
                 }
+                if (current == VoicePipelineState.FOLLOW_UP_LISTENING &&
+                    ConversationEndDetector.isExitPhrase(cleaned)
+                ) {
+                    return returnToRest(restingState)
+                }
                 VoiceTransition(
                     VoicePipelineState.PROCESSING,
                     listOf(
@@ -242,7 +285,6 @@ class VoiceStateMachine {
                 val effects = buildList {
                     add(VoiceEffect.CancelFollowUpTimer)
                     add(VoiceEffect.CancelStt)
-                    // Quietly return to wake listening on silent follow-up timeouts.
                     val suppressNotice = current == VoicePipelineState.FOLLOW_UP_LISTENING && event.isTimeoutOrNoMatch
                     if (!suppressNotice && event.message.isNotBlank()) {
                         add(VoiceEffect.EmitNotice(event.message))
@@ -296,7 +338,7 @@ class VoiceStateMachine {
                     return VoiceTransition(current, emptyList())
                 }
                 if (hasPermission && wakeWordEnabled) {
-                    // 6-second follow-up window without needing wake word again.
+                    // 12-second continuous conversation follow-up window without repeating "Jarvis".
                     VoiceTransition(
                         VoicePipelineState.FOLLOW_UP_LISTENING,
                         listOf(

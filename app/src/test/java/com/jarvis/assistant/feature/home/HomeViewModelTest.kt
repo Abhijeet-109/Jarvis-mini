@@ -93,6 +93,7 @@ class HomeViewModelTest {
 
         vm.syncMicrophonePermission(true)
         assertFalse(vm.onRequestListening())
+        testDispatcher.scheduler.advanceTimeBy(120L)
         runCurrent()
         assertEquals(AssistantStatus.LISTENING, vm.uiState.first().status)
 
@@ -141,7 +142,7 @@ class HomeViewModelTest {
         assertEquals(AssistantStatus.INACTIVE, state.status)
         assertTrue(state.backendOffline)
         assertEquals("Connection timed out.", state.noticeBanner)
-        assertEquals("I can't reach the server, sir.", tts.lastSpoken)
+        assertEquals("I can't reach the server right now.", tts.lastSpoken)
     }
 
     @Test

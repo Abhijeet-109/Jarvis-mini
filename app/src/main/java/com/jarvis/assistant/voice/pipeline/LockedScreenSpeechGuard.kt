@@ -7,9 +7,9 @@ package com.jarvis.assistant.voice.pipeline
 object LockedScreenSpeechGuard {
 
     const val LOCKED_SUMMARY =
-        "I have your update ready, sir. Unlock your phone to hear or view the details."
+        "I have your update ready. Unlock your phone to hear or view the details."
 
-    const val NETWORK_UNREACHABLE_SPEECH = "I can't reach the server, sir."
+    const val NETWORK_UNREACHABLE_SPEECH = "I can't reach the server right now."
 
     fun speechTextForLockState(
         fullReply: String,

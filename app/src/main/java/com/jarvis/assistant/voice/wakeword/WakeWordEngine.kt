@@ -34,7 +34,7 @@ data class WakeSensitivityConfig(
     val keywordsThreshold: Float,
 ) {
     companion object {
-        const val DEFAULT_SENSITIVITY = 0.5f
+        const val DEFAULT_SENSITIVITY = 0.62f
 
         fun fromSlider(raw: Float): WakeSensitivityConfig {
             val s = raw.coerceIn(0f, 1f)

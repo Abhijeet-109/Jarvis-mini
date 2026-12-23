@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.util.Log
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
@@ -122,6 +123,7 @@ class SherpaOnnxWakeWordEngine(
                         val result = engine.getResult(stream)
                         if (result.keyword.isNotBlank()) {
                             val detectedKeyword = result.keyword.trim()
+                            Log.d(TAG, "Wake keyword detected: $detectedKeyword")
                             engine.reset(stream)
 
                             // Briefly sample trailing energy to detect "Jarvis, <command>" in one breath.
@@ -301,6 +303,7 @@ class SherpaOnnxWakeWordEngine(
     }
 
     private companion object {
+        const val TAG = "JarvisKWS"
         const val MODEL_DIR = "sherpa-kws"
         const val SAMPLE_RATE = 16_000
         // 80 ms chunks keep KWS latency responsive with low CPU overhead.
