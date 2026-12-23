@@ -184,6 +184,20 @@ class VoiceStateMachineTest {
     }
 
     @Test
+    fun pauseForBackground_stopsAllEnginesAndMovesToInactive() {
+        val t = sm.reduce(
+            current = VoicePipelineState.IDLE_WAKE_LISTENING,
+            event = VoiceEvent.PauseForBackground,
+            hasPermission = true,
+            wakeWordEnabled = true,
+        )
+        assertEquals(VoicePipelineState.INACTIVE, t.nextState)
+        assertTrue(t.effects.contains(VoiceEffect.StopWakeWord))
+        assertTrue(t.effects.contains(VoiceEffect.CancelStt))
+        assertTrue(t.effects.contains(VoiceEffect.StopTts))
+    }
+
+    @Test
     fun sensitivityMapping_strictVsSensitiveOrdersCorrectly() {
         val strict = WakeSensitivityConfig.fromSlider(0f)
         val balanced = WakeSensitivityConfig.fromSlider(0.5f)

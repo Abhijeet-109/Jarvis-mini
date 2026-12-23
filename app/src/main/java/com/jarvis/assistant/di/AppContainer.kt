@@ -1,5 +1,6 @@
 package com.jarvis.assistant.di
 
+import android.app.KeyguardManager
 import android.content.Context
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.data.local.BackendConfig
@@ -50,6 +51,7 @@ class AppContainer(
     )
 
     val voiceCoordinator: VoiceCoordinator by lazy {
+        val keyguardManager = context?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         VoiceCoordinator(
             initialState = initialAssistantState,
             wakeWordEngine = wakeWordEngine,
@@ -59,6 +61,7 @@ class AppContainer(
             ttsEngine = textToSpeechEngine,
             backendConfigStore = backendConfigStore,
             backendClient = backendClient,
+            isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
         )
     }
 

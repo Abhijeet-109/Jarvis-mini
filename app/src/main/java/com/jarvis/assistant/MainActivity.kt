@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -23,6 +24,8 @@ import com.jarvis.assistant.feature.history.HistoryScreen
 import com.jarvis.assistant.feature.home.HomeScreen
 import com.jarvis.assistant.feature.home.HomeViewModel
 import com.jarvis.assistant.feature.settings.SettingsScreen
+import com.jarvis.assistant.service.JarvisListeningService
+import com.jarvis.assistant.service.JarvisNotificationHelper
 import com.jarvis.assistant.ui.theme.JarvisTheme
 
 /**
@@ -36,6 +39,17 @@ class MainActivity : ComponentActivity() {
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             viewModel.onPermissionResult(granted)
+            if (granted && viewModel.uiState.value.alwaysListeningEnabled) {
+                startAlwaysListeningServiceIfPermitted()
+            }
+        }
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            // Start service even if notification denied on older behavior, though Android 13+ may hide it.
+            if (hasMicPermission() && viewModel.uiState.value.alwaysListeningEnabled) {
+                JarvisListeningService.start(this)
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,6 +133,9 @@ class MainActivity : ComponentActivity() {
                         onSelectTtsVoice = viewModel::selectTtsVoice,
                         onPreviewTtsVoice = viewModel::previewTtsVoice,
                         onWakeSensitivityChanged = viewModel::updateWakeSensitivity,
+                        onAlwaysListeningToggled = ::onAlwaysListeningToggled,
+                        onBatteryOptimizationClick = ::openBatteryOptimizationSettings,
+                        onReadDetailsWhenLockedToggled = viewModel::setReadDetailsWhenLocked,
                         onSaveBackendConfig = viewModel::saveBackendConfig,
                         onTestConnectionClick = viewModel::onTestConnectionClick,
                         onDismissNotice = viewModel::onDismissNotice,
@@ -131,7 +148,49 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::viewModel.isInitialized) {
-            viewModel.onAppForegrounded(hasMicPermission())
+            val granted = hasMicPermission()
+            viewModel.onAppForegrounded(granted)
+            // Resume foreground service ONLY from the visible Activity (Android 14+ rules).
+            val resumeExtra = intent?.getBooleanExtra(JarvisNotificationHelper.EXTRA_RESUME_LISTENING, false) == true
+            if (resumeExtra) {
+                intent?.removeExtra(JarvisNotificationHelper.EXTRA_RESUME_LISTENING)
+                if (granted) {
+                    viewModel.setAlwaysListeningPreference(true)
+                    startAlwaysListeningServiceIfPermitted()
+                }
+            }
+        }
+    }
+
+    private fun onAlwaysListeningToggled(enabled: Boolean) {
+        viewModel.setAlwaysListeningPreference(enabled)
+        if (enabled) {
+            if (!hasMicPermission()) {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                return
+            }
+            startAlwaysListeningServiceIfPermitted()
+        } else {
+            JarvisListeningService.stop(this)
+        }
+    }
+
+    private fun startAlwaysListeningServiceIfPermitted() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        JarvisListeningService.start(this)
+    }
+
+    private fun openBatteryOptimizationSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            openAppPermissionSettings()
         }
     }
 

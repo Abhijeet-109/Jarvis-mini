@@ -45,6 +45,10 @@ class HomeViewModel(
 
     fun setWakeWordEnabled(enabled: Boolean) = coordinator.setWakeWordEnabled(enabled)
 
+    fun setAlwaysListeningPreference(enabled: Boolean) = coordinator.setAlwaysListeningPreference(enabled)
+
+    fun setReadDetailsWhenLocked(allowed: Boolean) = coordinator.setReadDetailsWhenLocked(allowed)
+
     fun onVoiceInputSettingsUnavailable() = coordinator.onVoiceInputSettingsUnavailable()
 
     fun syncMicrophonePermission(granted: Boolean) = coordinator.syncMicrophonePermission(granted)

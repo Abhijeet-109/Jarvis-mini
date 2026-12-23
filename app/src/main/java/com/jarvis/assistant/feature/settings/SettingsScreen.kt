@@ -31,6 +31,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +76,9 @@ fun SettingsScreen(
     onSelectTtsVoice: (String) -> Unit,
     onPreviewTtsVoice: (String) -> Unit,
     onWakeSensitivityChanged: (Float) -> Unit,
+    onAlwaysListeningToggled: (Boolean) -> Unit,
+    onBatteryOptimizationClick: () -> Unit,
+    onReadDetailsWhenLockedToggled: (Boolean) -> Unit,
     onSaveBackendConfig: (endpointUrl: String, headerName: String, authToken: String?) -> Unit,
     onTestConnectionClick: () -> Unit,
     onDismissNotice: () -> Unit,
@@ -82,6 +87,7 @@ fun SettingsScreen(
     var showEndpointDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
     var showTtsVoiceDialog by remember { mutableStateOf(false) }
+    var showRealmeGuideDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -111,45 +117,69 @@ fun SettingsScreen(
         ) {
             SectionEyebrow("LISTENING & BATTERY")
             SettingsGroup {
+                val serviceSubtitle = when {
+                    state.backgroundServiceRunning && state.backgroundServicePaused -> "Paused · tap Resume in notification"
+                    state.backgroundServiceRunning -> "Running in background (foreground service)"
+                    state.alwaysListeningEnabled -> "Enabled · starts when app opens"
+                    else -> "Listen for \"Jarvis\" with screen off"
+                }
                 SettingRow(
                     title = "Always-listening mode",
-                    enabled = false,
+                    subtitle = serviceSubtitle,
                     trailing = {
-                        Text(
-                            text = "Coming soon",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = DimSlate,
+                        Switch(
+                            checked = state.alwaysListeningEnabled,
+                            onCheckedChange = onAlwaysListeningToggled,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ObsidianCanvas,
+                                checkedTrackColor = BurnishedAmber,
+                                uncheckedThumbColor = MutedAsh,
+                                uncheckedTrackColor = ObsidianCanvas,
+                                uncheckedBorderColor = HairlineRule,
+                            ),
                         )
                     },
                 )
                 GroupDivider()
                 SettingRow(
                     title = "Wake phrase",
-                    enabled = false,
+                    subtitle = "Also responds to \"Wake up Jarvis\"",
                     trailing = {
                         Text(
-                            text = "Coming soon",
+                            text = "Jarvis",
                             style = MaterialTheme.typography.labelMedium,
-                            color = DimSlate,
+                            color = MutedSage,
                         )
                     },
                 )
                 GroupDivider()
                 SettingRow(
                     title = "Battery optimization",
-                    enabled = false,
+                    subtitle = "Allow Unrestricted background usage",
+                    onClick = onBatteryOptimizationClick,
                     trailing = {
-                        Text(
-                            text = "Coming soon",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = DimSlate,
+                        ValueChevron(
+                            text = "Open",
+                            isConfigured = false,
+                        )
+                    },
+                )
+                GroupDivider()
+                SettingRow(
+                    title = "Realme auto-launch guide",
+                    subtitle = "Keep Jarvis alive on Realme UI / ColorOS",
+                    onClick = { showRealmeGuideDialog = true },
+                    trailing = {
+                        ValueChevron(
+                            text = "Steps",
+                            isConfigured = false,
                         )
                     },
                 )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
-            SectionEyebrow("WAKE WORD (APP OPEN)")
+            SectionEyebrow("WAKE WORD")
             SettingsGroup {
                 SettingRow(
                     title = "Wake word engine",
@@ -250,6 +280,24 @@ fun SettingsScreen(
                         ValueChevron(
                             text = state.ttsEngineLabel,
                             isConfigured = state.ttsConfigured,
+                        )
+                    },
+                )
+                GroupDivider()
+                SettingRow(
+                    title = "Read details when locked",
+                    subtitle = "When off, speaks a private summary while phone is locked",
+                    trailing = {
+                        Switch(
+                            checked = state.readDetailsWhenLocked,
+                            onCheckedChange = onReadDetailsWhenLockedToggled,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ObsidianCanvas,
+                                checkedTrackColor = BurnishedAmber,
+                                uncheckedThumbColor = MutedAsh,
+                                uncheckedTrackColor = ObsidianCanvas,
+                                uncheckedBorderColor = HairlineRule,
+                            ),
                         )
                     },
                 )
@@ -410,6 +458,52 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showAuthDialog = false }) {
                     Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
+    }
+
+    if (showRealmeGuideDialog) {
+        AlertDialog(
+            onDismissRequest = { showRealmeGuideDialog = false },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Realme UI Background Setup", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "1. Open Phone Settings → Apps → App management → Jarvis → Battery usage.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AlabasterBone,
+                    )
+                    Text(
+                        text = "2. Enable \"Allow background activity\" and \"Allow auto-launch\" (if shown).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AlabasterBone,
+                    )
+                    Text(
+                        text = "3. In Phone Settings → Battery → More settings → App quick freeze, turn OFF freeze for Jarvis.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AlabasterBone,
+                    )
+                    Text(
+                        text = "4. Optional: open Recents, tap the menu on Jarvis, and choose \"Lock\".",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAsh,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRealmeGuideDialog = false
+                    onBatteryOptimizationClick()
+                }) {
+                    Text("Open Battery", color = BurnishedAmber)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRealmeGuideDialog = false }) {
+                    Text("Done", color = MutedAsh)
                 }
             },
         )

@@ -47,6 +47,7 @@ class VoiceCoordinator(
     private val backendConfigStore: BackendConfigStore? = null,
     private val backendClient: JarvisBackendClient? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val isDeviceLockedProvider: () -> Boolean = { false },
     private val postTtsGuardDelayMs: Long = POST_TTS_ECHO_GUARD_MS,
     private val postWakeAckDelayMs: Long = POST_WAKE_ACK_GUARD_MS,
 ) {
@@ -55,18 +56,26 @@ class VoiceCoordinator(
 
     private val initialSensitivity = wakeWordPrefs?.loadSensitivity()
         ?: initialState.wakeSensitivity.coerceIn(0f, 1f)
+    private val initialAlwaysListening = wakeWordPrefs?.loadAlwaysListening()
+        ?: initialState.alwaysListeningEnabled
+    private val initialReadWhenLocked = wakeWordPrefs?.loadReadDetailsWhenLocked()
+        ?: initialState.readDetailsWhenLocked
 
     private val _uiState = MutableStateFlow(
         initialState.copy(
             wakeWordReady = wakeWordEngine?.isAvailable == true,
             wakeWordLabel = wakeWordEngine?.displayName ?: "Unavailable",
             wakeSensitivity = initialSensitivity,
+            alwaysListeningEnabled = initialAlwaysListening,
+            readDetailsWhenLocked = initialReadWhenLocked,
         ),
     )
     val uiState: StateFlow<AssistantState> = _uiState.asStateFlow()
 
     private var pipelineState: VoicePipelineState = VoicePipelineState.INACTIVE
     private var wakeModeDesired: Boolean = wakeWordEngine?.isAvailable == true
+    private var backgroundServiceActive: Boolean = false
+    private var servicePaused: Boolean = false
     private var currentConfig: BackendConfig = backendConfigStore?.load() ?: BackendConfig(
         endpointUrl = initialState.backendEndpointUrl,
         headerName = initialState.backendHeaderName,
@@ -78,6 +87,7 @@ class VoiceCoordinator(
     private var processingJob: Job? = null
     private var speakingPulseJob: Job? = null
     private var followUpTimerJob: Job? = null
+    private var transientWarningActive: Boolean = false
 
     init {
         ttsEngine?.let { engine ->
@@ -128,9 +138,8 @@ class VoiceCoordinator(
     }
 
     fun onAppBackgrounded() {
-        // Stage 1: stop wake word and active mic when app leaves foreground.
-        // Stage 2 will keep VoiceCoordinator alive inside a microphone foreground service.
-        if (_uiState.value.isPreviewMode) return
+        // Stage 2: keep running when the microphone foreground service owns background listening.
+        if (backgroundServiceActive || _uiState.value.isPreviewMode) return
         if (pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING ||
             pipelineState == VoicePipelineState.WAKE_DETECTED ||
             pipelineState == VoicePipelineState.LISTENING ||
@@ -138,6 +147,59 @@ class VoiceCoordinator(
         ) {
             dispatch(VoiceEvent.PauseForBackground)
         }
+    }
+
+    fun setBackgroundServiceActive(active: Boolean, paused: Boolean) {
+        backgroundServiceActive = active
+        servicePaused = paused
+        _uiState.update {
+            it.copy(
+                backgroundServiceRunning = active,
+                backgroundServicePaused = paused,
+                alwaysListeningEnabled = if (active) true else (wakeWordPrefs?.loadAlwaysListening() ?: false),
+            )
+        }
+        if (active && !paused && _uiState.value.microphonePermissionGranted) {
+            wakeModeDesired = true
+            if (pipelineState == VoicePipelineState.INACTIVE) {
+                dispatch(VoiceEvent.EnableWakeWord)
+            }
+        }
+    }
+
+    fun pauseFromService(reason: String?) {
+        servicePaused = true
+        _uiState.update {
+            it.copy(
+                backgroundServicePaused = true,
+                statusMessage = reason ?: "Paused",
+            )
+        }
+        dispatch(VoiceEvent.PauseForBackground)
+    }
+
+    fun resumeFromService() {
+        servicePaused = false
+        _uiState.update {
+            it.copy(
+                backgroundServicePaused = false,
+                noticeBanner = null,
+            )
+        }
+        if (_uiState.value.microphonePermissionGranted && wakeWordEngine?.isAvailable == true) {
+            wakeModeDesired = true
+            dispatch(VoiceEvent.EnableWakeWord)
+        }
+    }
+
+    fun setAlwaysListeningPreference(enabled: Boolean) {
+        wakeWordPrefs?.saveAlwaysListening(enabled)
+        _uiState.update { it.copy(alwaysListeningEnabled = enabled) }
+    }
+
+    fun setReadDetailsWhenLocked(allowed: Boolean) {
+        wakeWordPrefs?.saveReadDetailsWhenLocked(allowed)
+        _uiState.update { it.copy(readDetailsWhenLocked = allowed) }
     }
 
     fun setWakeWordEnabled(enabled: Boolean) {
@@ -457,11 +519,14 @@ class VoiceCoordinator(
                 VoicePipelineState.INACTIVE -> current.copy(
                     status = AssistantStatus.INACTIVE,
                     wakeWordEnabled = false,
-                    alwaysListeningEnabled = false,
                     followUpActive = false,
                     audioLevel = 0f,
                     liveTranscript = "",
-                    statusMessage = "Microphone is closed. Tap below to turn on listening.",
+                    statusMessage = if (servicePaused) {
+                        current.statusMessage
+                    } else {
+                        "Microphone is closed. Tap below to turn on listening."
+                    },
                 )
                 VoicePipelineState.PERMISSION_REQUIRED -> current.copy(
                     status = AssistantStatus.PERMISSION_REQUIRED,
@@ -474,7 +539,6 @@ class VoiceCoordinator(
                 VoicePipelineState.IDLE_WAKE_LISTENING -> current.copy(
                     status = AssistantStatus.IDLE,
                     wakeWordEnabled = true,
-                    alwaysListeningEnabled = false,
                     followUpActive = false,
                     audioLevel = 0f,
                     liveTranscript = "",
@@ -631,6 +695,7 @@ class VoiceCoordinator(
     }
 
     private fun startWakeWordInternal() {
+        if (transientWarningActive || servicePaused) return
         val engine = wakeWordEngine ?: return
         if (!engine.isAvailable || !_uiState.value.microphonePermissionGranted) return
 
@@ -778,6 +843,8 @@ class VoiceCoordinator(
                 }
                 is BackendResult.NetworkError -> {
                     _uiState.update { it.copy(backendOffline = true, backendStatusLabel = "Offline") }
+                    // Hold wake-word restart until the spoken offline warning finishes (prevents mic/TTS overlap).
+                    transientWarningActive = ttsEngine?.isReady?.value == true
                     dispatch(
                         VoiceEvent.BackendError(
                             message = result.message,
@@ -785,6 +852,9 @@ class VoiceCoordinator(
                             statusLabel = "Offline",
                         ),
                     )
+                    if (transientWarningActive) {
+                        speakTransientWarning(LockedScreenSpeechGuard.NETWORK_UNREACHABLE_SPEECH)
+                    }
                 }
             }
         }
@@ -796,13 +866,43 @@ class VoiceCoordinator(
             dispatch(VoiceEvent.TtsFinished)
             return
         }
+        val textToSpeak = LockedScreenSpeechGuard.speechTextForLockState(
+            fullReply = reply,
+            isDeviceLocked = isDeviceLockedProvider(),
+            allowDetailsWhenLocked = _uiState.value.readDetailsWhenLocked,
+        )
         startSpeakingCadence()
-        tts.speak(reply) {
+        tts.speak(textToSpeak) {
             stopSpeakingCadence()
             scope.launch {
                 // Brief echo decay guard before opening follow-up mic or restarting wake word.
                 delay(postTtsGuardDelayMs)
                 dispatch(VoiceEvent.TtsFinished)
+            }
+        }
+    }
+
+    private fun speakTransientWarning(message: String) {
+        val tts = ttsEngine ?: run {
+            transientWarningActive = false
+            return
+        }
+        if (!tts.isReady.value) {
+            transientWarningActive = false
+            return
+        }
+        wakeWordEngine?.stop()
+        tts.speak(message) {
+            scope.launch {
+                delay(postTtsGuardDelayMs)
+                transientWarningActive = false
+                if (!servicePaused &&
+                    _uiState.value.microphonePermissionGranted &&
+                    wakeModeDesired &&
+                    pipelineState == VoicePipelineState.IDLE_WAKE_LISTENING
+                ) {
+                    startWakeWordInternal()
+                }
             }
         }
     }

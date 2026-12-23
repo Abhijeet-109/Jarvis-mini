@@ -3,7 +3,7 @@ package com.jarvis.assistant.voice.wakeword
 import android.content.Context
 
 /**
- * Persists user-configurable wake-word settings locally.
+ * Persists user-configurable wake-word and background listening preferences locally.
  */
 class WakeWordPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -18,8 +18,28 @@ class WakeWordPreferences(context: Context) {
             .apply()
     }
 
+    fun loadAlwaysListening(): Boolean =
+        prefs.getBoolean(KEY_ALWAYS_LISTENING, false)
+
+    fun saveAlwaysListening(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_ALWAYS_LISTENING, enabled)
+            .apply()
+    }
+
+    fun loadReadDetailsWhenLocked(): Boolean =
+        prefs.getBoolean(KEY_READ_WHEN_LOCKED, false)
+
+    fun saveReadDetailsWhenLocked(allowed: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_READ_WHEN_LOCKED, allowed)
+            .apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "jarvis_wake_prefs"
         const val KEY_SENSITIVITY = "wake_sensitivity"
+        const val KEY_ALWAYS_LISTENING = "always_listening_enabled"
+        const val KEY_READ_WHEN_LOCKED = "read_details_when_locked"
     }
 }

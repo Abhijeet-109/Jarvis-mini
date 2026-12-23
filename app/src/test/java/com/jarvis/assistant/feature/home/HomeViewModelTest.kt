@@ -116,14 +116,19 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun backendNetworkError_setsOfflineBannerAndRecovers() = runTest {
+    fun backendNetworkError_setsOfflineBannerSpeaksWarningAndRecovers() = runTest {
+        val tts = FakeTtsEngine(ready = true)
         val store = FakeConfigStore(
             BackendConfig(authToken = "test-token"),
         )
         val client = FakeBackendClient(
             commandResult = BackendResult.NetworkError("Connection timed out."),
         )
-        val vm = HomeViewModel(backendConfigStore = store, backendClient = client)
+        val vm = HomeViewModel(
+            ttsEngine = tts,
+            backendConfigStore = store,
+            backendClient = client,
+        )
         vm.syncMicrophonePermission(true)
 
         vm.onTextCommandSubmitted("Pending tasks?")
@@ -133,6 +138,7 @@ class HomeViewModelTest {
         assertEquals(AssistantStatus.INACTIVE, state.status)
         assertTrue(state.backendOffline)
         assertEquals("Connection timed out.", state.noticeBanner)
+        assertEquals("I can't reach the server, sir.", tts.lastSpoken)
     }
 
     @Test
