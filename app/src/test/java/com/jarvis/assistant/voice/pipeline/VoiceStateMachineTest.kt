@@ -205,24 +205,26 @@ class VoiceStateMachineTest {
             hasPermission = true,
             wakeWordEnabled = true,
         )
-        // Single exit phrase checks
+        // Natural exit phrases (including leading fillers like "ok that's all")
         assertTrue(ConversationEndDetector.isExitPhrase("thanks"))
         assertTrue(ConversationEndDetector.isExitPhrase("That's all."))
+        assertTrue(ConversationEndDetector.isExitPhrase("ok that's all"))
+        assertTrue(ConversationEndDetector.isExitPhrase("Okay thats all Jarvis"))
+        assertTrue(ConversationEndDetector.isExitPhrase("alright thanks that's all"))
         assertTrue(ConversationEndDetector.isExitPhrase("go to sleep"))
         assertFalse(ConversationEndDetector.isExitPhrase("what are my tasks"))
 
         // Exact phrase transitions back without sending to backend
         val stop = sm.reduce(
             current = VoicePipelineState.FOLLOW_UP_LISTENING,
-            event = VoiceEvent.SpeechFinal("Thanks!"),
+            event = VoiceEvent.SpeechFinal("Ok that's all"),
             hasPermission = true,
             wakeWordEnabled = true,
         )
         assertEquals(VoicePipelineState.IDLE_WAKE_LISTENING, stop.nextState)
         assertFalse(stop.effects.any { it is VoiceEffect.SendToBackend })
         assertTrue(stop.effects.contains(VoiceEffect.StartWakeWord))
-        // Keep test compiler happy on t
-        assertEquals(VoicePipelineState.PROCESSING, t.nextState)
+        assertEquals(VoicePipelineState.IDLE_WAKE_LISTENING, t.nextState)
     }
 
     @Test

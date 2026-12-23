@@ -15,25 +15,18 @@ object EmotionTuner {
 
     fun tuneFor(text: String): VoiceDelivery {
         val lower = text.lowercase(Locale.ROOT)
+        // Keep delivery subtle and consistent so Cartesia's vocal timbre never feels like a different speaker.
         return when {
             lower.contains("overdue") ||
                 lower.contains("failed") ||
                 lower.contains("can't reach") ||
                 lower.contains("unable to") ||
-                lower.contains("error") -> VoiceDelivery(emotion = "concerned", speed = 0.94f)
+                lower.contains("error") -> VoiceDelivery(emotion = "calm", speed = 0.94f)
 
             lower.startsWith("good morning") ||
                 lower.startsWith("good afternoon") ||
                 lower.startsWith("good evening") ||
-                lower.startsWith("at your service") -> VoiceDelivery(emotion = "warm", speed = 0.95f)
-
-            lower.contains("completed") ||
-                lower.contains("marked") ||
-                lower.contains("recorded") ||
-                lower.contains("added") ||
-                lower.contains("done") -> VoiceDelivery(emotion = "calm", speed = 0.98f)
-
-            text.trim().endsWith("?") -> VoiceDelivery(emotion = "curious", speed = 0.97f)
+                lower.startsWith("at your service") -> VoiceDelivery(emotion = "calm", speed = 0.95f)
 
             else -> VoiceDelivery(emotion = "calm", speed = 0.96f)
         }

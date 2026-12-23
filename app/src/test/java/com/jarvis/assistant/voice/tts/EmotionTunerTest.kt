@@ -7,29 +7,16 @@ import org.junit.Test
 class EmotionTunerTest {
 
     @Test
-    fun selectsConcernedForOverdueOrErrors() {
+    fun selectsCalmConsistentVoiceWithSubtleSpeedShifts() {
         val overdue = EmotionTuner.tuneFor("You have an overdue bill payment, sir.")
-        assertEquals("concerned", overdue.emotion)
+        assertEquals("calm", overdue.emotion)
         assertTrue(overdue.speed < 0.96f)
 
-        val offline = EmotionTuner.tuneFor("I can't reach the server right now.")
-        assertEquals("concerned", offline.emotion)
-    }
-
-    @Test
-    fun selectsWarmForGreetings() {
         val greeting = EmotionTuner.tuneFor("Good evening, sir.")
-        assertEquals("warm", greeting.emotion)
-    }
+        assertEquals("calm", greeting.emotion)
+        assertTrue(greeting.speed <= 0.96f)
 
-    @Test
-    fun selectsCalmForCompletedAndDefault() {
-        assertEquals("calm", EmotionTuner.tuneFor("Task marked completed, sir.").emotion)
-        assertEquals("calm", EmotionTuner.tuneFor("Your balance is 500 rupees, sir.").emotion)
-    }
-
-    @Test
-    fun selectsCuriousForQuestions() {
-        assertEquals("curious", EmotionTuner.tuneFor("Which task should I remove, sir?").emotion)
+        val normal = EmotionTuner.tuneFor("Your balance is 500 rupees, sir.")
+        assertEquals("calm", normal.emotion)
     }
 }

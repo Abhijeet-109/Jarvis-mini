@@ -33,26 +33,71 @@ object ConversationEndDetector {
         "goodbye",
         "thanks",
         "thank you",
-        "thanks jarvis",
-        "thank you jarvis",
         "never mind",
         "nevermind",
         "that's all",
         "thats all",
+        "that is all",
+        "that'll be all",
+        "that will be all",
         "nothing",
         "nothing else",
         "no thanks",
+        "no thank you",
+        "all good",
+        "i'm good",
+        "im good",
+        "i'm done",
+        "im done",
         "go to sleep",
         "sleep",
         "dismiss",
+        "stand by",
+        "standby",
+    )
+
+    private val leadingFillers = setOf(
+        "ok", "okay", "alright", "all right", "well", "yeah", "yes", "no",
+        "cool", "great", "fine", "thanks", "thank you", "jarvis", "hey jarvis",
+    )
+    private val trailingFillers = setOf(
+        "jarvis", "thanks", "thank you", "sir", "for now", "please", "bye", "goodbye",
     )
 
     fun isExitPhrase(utterance: String): Boolean {
-        val normalized = utterance
+        var normalized = utterance
             .lowercase()
             .replace(Regex("""[^\w\s']"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
+        if (normalized.isEmpty()) return false
+        if (normalized in exitPhrases) return true
+
+        // Strip natural conversational lead-ins/outros (e.g. "ok that's all", "alright thanks jarvis").
+        var changed = true
+        while (changed && normalized.isNotEmpty()) {
+            changed = false
+            for (prefix in leadingFillers) {
+                if (normalized.startsWith("$prefix ")) {
+                    val rest = normalized.removePrefix("$prefix ").trim()
+                    if (rest.isNotEmpty()) {
+                        normalized = rest
+                        changed = true
+                        if (normalized in exitPhrases) return true
+                    }
+                }
+            }
+            for (suffix in trailingFillers) {
+                if (normalized.endsWith(" $suffix")) {
+                    val rest = normalized.removeSuffix(" $suffix").trim()
+                    if (rest.isNotEmpty()) {
+                        normalized = rest
+                        changed = true
+                        if (normalized in exitPhrases) return true
+                    }
+                }
+            }
+        }
         return normalized in exitPhrases
     }
 }

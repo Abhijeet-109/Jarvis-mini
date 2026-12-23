@@ -145,7 +145,15 @@ object CartesiaKeyFailover {
             when (val res = fetcher.fetchPcm(key, config, transcript, delivery)) {
                 is CartesiaFetchResult.Success -> return AttemptOutcome(res.pcmBytes, source)
                 is CartesiaFetchResult.QuotaOrAuthError -> continue
-                is CartesiaFetchResult.TransientError -> continue
+                is CartesiaFetchResult.TransientError -> {
+                    // Retry transient network blips once on the same key before switching voices/fallback.
+                    runCatching { Thread.sleep(300L) }
+                    val retry = fetcher.fetchPcm(key, config, transcript, delivery)
+                    if (retry is CartesiaFetchResult.Success) {
+                        return AttemptOutcome(retry.pcmBytes, source)
+                    }
+                    continue
+                }
             }
         }
         return AttemptOutcome(null, ActiveSource.FALLBACK_ANDROID)
