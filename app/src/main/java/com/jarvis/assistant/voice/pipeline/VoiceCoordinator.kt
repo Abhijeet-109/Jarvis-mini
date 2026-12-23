@@ -1240,9 +1240,9 @@ class VoiceCoordinator(
 
     companion object {
         private const val TAG = "JarvisVoice"
-        const val POST_WAKE_ACK_GUARD_MS = 120L
-        const val POST_TTS_ECHO_GUARD_MS = 280L
-        const val POST_MIC_RELEASE_SETTLE_MS = 80L
-        const val FOLLOW_UP_REARM_DELAY_MS = 180L
+        const val POST_WAKE_ACK_GUARD_MS = 100L
+        const val POST_TTS_ECHO_GUARD_MS = 260L
+        const val POST_MIC_RELEASE_SETTLE_MS = 40L
+        const val FOLLOW_UP_REARM_DELAY_MS = 160L
     }
 }

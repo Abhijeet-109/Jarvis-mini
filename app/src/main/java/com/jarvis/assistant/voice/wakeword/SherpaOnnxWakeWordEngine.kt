@@ -340,7 +340,7 @@ class SherpaOnnxWakeWordEngine(
         const val SAMPLE_RATE = 16_000
         const val CHUNK_SAMPLES = 1_280
         const val LEVEL_EMIT_INTERVAL_NS = 70_000_000L
-        const val CONTINUED_SPEECH_CHUNKS = 3
-        const val CONTINUED_SPEECH_RMS_THRESHOLD = 0.032f
+        const val CONTINUED_SPEECH_CHUNKS = 2
+        const val CONTINUED_SPEECH_RMS_THRESHOLD = 0.030f
     }
 }
