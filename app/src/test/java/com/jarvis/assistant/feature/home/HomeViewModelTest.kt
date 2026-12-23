@@ -1,9 +1,12 @@
 package com.jarvis.assistant.feature.home
 
 import com.jarvis.assistant.core.model.AssistantStatus
+import com.jarvis.assistant.core.model.HistoryItem
 import com.jarvis.assistant.core.model.JarvisRoute
 import com.jarvis.assistant.data.local.BackendConfig
 import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.local.HistoryRepository
+import kotlinx.coroutines.flow.Flow
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.di.AppContainer
@@ -161,6 +164,55 @@ class HomeViewModelTest {
         val releaseVm = HomeViewModel(isDebugBuild = false)
         releaseVm.applyPreviewState(AssistantStatus.LISTENING)
         assertEquals(AssistantStatus.INACTIVE, releaseVm.uiState.first().status)
+    }
+
+    @Test
+    fun historyRepository_persistsAndClearsEntries() = runTest {
+        val repo = FakeHistoryRepository()
+        val store = FakeConfigStore(BackendConfig(authToken = "test-token"))
+        val client = FakeBackendClient(
+            commandResult = BackendResult.Success("- Buy milk — 2026-12-24 09:00", "jarvis-android"),
+        )
+        val vm = HomeViewModel(
+            backendConfigStore = store,
+            backendClient = client,
+            historyRepository = repo,
+        )
+        runCurrent()
+
+        vm.onTextCommandSubmitted("Tasks?")
+        runCurrent()
+        assertEquals(1, vm.uiState.first().history.size)
+
+        vm.clearHistory()
+        runCurrent()
+        assertTrue(vm.uiState.first().history.isEmpty())
+    }
+}
+
+private class FakeHistoryRepository : HistoryRepository {
+    private val items = MutableStateFlow<List<HistoryItem>>(emptyList())
+    private var nextId = 1
+    override fun observeHistory(): Flow<List<HistoryItem>> = items
+    override suspend fun addEntry(
+        timestamp: String,
+        userQuery: String,
+        assistantReply: String,
+        sourceTag: String?,
+        createdAtMs: Long,
+    ) {
+        val entry = HistoryItem(
+            id = "fake-${nextId++}",
+            dayGroup = "TODAY",
+            timestamp = timestamp,
+            userQuery = userQuery,
+            assistantReply = assistantReply,
+            sourceTag = sourceTag,
+        )
+        items.value = listOf(entry) + items.value
+    }
+    override suspend fun clearAll() {
+        items.value = emptyList()
     }
 }
 

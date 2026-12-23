@@ -6,6 +6,7 @@ import com.jarvis.assistant.core.model.HistoryItem
 import com.jarvis.assistant.core.model.JarvisRoute
 import com.jarvis.assistant.data.local.BackendConfig
 import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
@@ -46,6 +47,7 @@ class VoiceCoordinator(
     private val ttsEngine: TextToSpeechEngine? = null,
     private val backendConfigStore: BackendConfigStore? = null,
     private val backendClient: JarvisBackendClient? = null,
+    private val historyRepository: HistoryRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val isDeviceLockedProvider: () -> Boolean = { false },
     private val postTtsGuardDelayMs: Long = POST_TTS_ECHO_GUARD_MS,
@@ -111,6 +113,22 @@ class VoiceCoordinator(
                     }
                 }
             }
+        }
+        historyRepository?.let { repo ->
+            scope.launch {
+                repo.observeHistory().collect { items ->
+                    _uiState.update { it.copy(history = items) }
+                }
+            }
+        }
+    }
+
+    fun clearHistory() {
+        val repo = historyRepository
+        if (repo != null) {
+            scope.launch { repo.clearAll() }
+        } else {
+            _uiState.update { it.copy(history = emptyList()) }
         }
     }
 
@@ -673,22 +691,43 @@ class VoiceCoordinator(
                 _uiState.update { it.copy(noticeBanner = effect.message) }
             }
             is VoiceEffect.RecordReply -> {
-                val entry = HistoryItem(
-                    id = "entry-${nextEntryNumber++}",
-                    dayGroup = "TODAY",
-                    timestamp = LocalTime.now().format(timeFormatter),
-                    userQuery = effect.query,
-                    assistantReply = effect.reply,
-                    sourceTag = effect.tag,
-                )
-                _uiState.update {
-                    it.copy(
-                        lastCommandEcho = effect.query,
-                        lastResponse = effect.reply,
-                        lastResponseTitle = effect.title,
-                        lastResponseTag = effect.tag,
-                        history = listOf(entry) + it.history,
+                val ts = LocalTime.now().format(timeFormatter)
+                val repo = historyRepository
+                if (repo != null) {
+                    scope.launch {
+                        repo.addEntry(
+                            timestamp = ts,
+                            userQuery = effect.query,
+                            assistantReply = effect.reply,
+                            sourceTag = effect.tag,
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            lastCommandEcho = effect.query,
+                            lastResponse = effect.reply,
+                            lastResponseTitle = effect.title,
+                            lastResponseTag = effect.tag,
+                        )
+                    }
+                } else {
+                    val entry = HistoryItem(
+                        id = "entry-${nextEntryNumber++}",
+                        dayGroup = "TODAY",
+                        timestamp = ts,
+                        userQuery = effect.query,
+                        assistantReply = effect.reply,
+                        sourceTag = effect.tag,
                     )
+                    _uiState.update {
+                        it.copy(
+                            lastCommandEcho = effect.query,
+                            lastResponse = effect.reply,
+                            lastResponseTitle = effect.title,
+                            lastResponseTag = effect.tag,
+                            history = listOf(entry) + it.history,
+                        )
+                    }
                 }
             }
         }

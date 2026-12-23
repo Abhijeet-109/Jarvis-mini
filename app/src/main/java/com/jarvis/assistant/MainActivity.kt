@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onSendCommand = viewModel::onTextCommandSubmitted,
+                        onClearHistory = viewModel::clearHistory,
                     )
                     JarvisRoute.SETTINGS -> SettingsScreen(
                         state = uiState,

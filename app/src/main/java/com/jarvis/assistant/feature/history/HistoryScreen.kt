@@ -1,6 +1,7 @@
 package com.jarvis.assistant.feature.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +17,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,7 @@ import com.jarvis.assistant.ui.theme.DimSlate
 import com.jarvis.assistant.ui.theme.GraphiteElevated
 import com.jarvis.assistant.ui.theme.HairlineRule
 import com.jarvis.assistant.ui.theme.MutedAsh
+import com.jarvis.assistant.ui.theme.MutedSignalRed
 import com.jarvis.assistant.ui.theme.ObsidianCanvas
 
 /**
@@ -52,9 +56,11 @@ fun HistoryScreen(
     onBackClick: () -> Unit,
     onMicClick: () -> Unit,
     onSendCommand: (String) -> Unit,
+    onClearHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
+    var showClearDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -67,6 +73,20 @@ fun HistoryScreen(
         JarvisSubTopBar(
             title = "History",
             onBackClick = onBackClick,
+            trailing = if (state.history.isNotEmpty()) {
+                {
+                    Text(
+                        text = "Clear history",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MutedSignalRed,
+                        modifier = Modifier
+                            .clickable { showClearDialog = true }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                }
+            } else {
+                null
+            },
         )
 
         if (state.history.isEmpty()) {
@@ -141,5 +161,34 @@ fun HistoryScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            containerColor = GraphiteElevated,
+            titleContentColor = AlabasterBone,
+            title = { Text("Clear history?", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text = "This removes all locally saved Jarvis conversations from this device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedAsh,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearDialog = false
+                    onClearHistory()
+                }) {
+                    Text("Clear", color = MutedSignalRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("Cancel", color = MutedAsh)
+                }
+            },
+        )
     }
 }

@@ -5,7 +5,10 @@ import android.content.Context
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.data.local.BackendConfig
 import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.local.HistoryRepository
+import com.jarvis.assistant.data.local.JarvisDatabase
 import com.jarvis.assistant.data.local.KeystoreBackendConfigStore
+import com.jarvis.assistant.data.local.RoomHistoryRepository
 import com.jarvis.assistant.data.remote.HttpJarvisBackendClient
 import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
@@ -33,6 +36,9 @@ class AppContainer(
     val textToSpeechEngine: TextToSpeechEngine? = context?.let { AndroidTextToSpeechEngine(it) },
     val backendConfigStore: BackendConfigStore? = context?.let { KeystoreBackendConfigStore(it) },
     val backendClient: JarvisBackendClient? = HttpJarvisBackendClient(),
+    val historyRepository: HistoryRepository? = context?.let {
+        RoomHistoryRepository(JarvisDatabase.getInstance(it).historyDao())
+    },
 ) {
     private val initialConfig: BackendConfig = backendConfigStore?.load() ?: BackendConfig()
 
@@ -61,6 +67,7 @@ class AppContainer(
             ttsEngine = textToSpeechEngine,
             backendConfigStore = backendConfigStore,
             backendClient = backendClient,
+            historyRepository = historyRepository,
             isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
         )
     }

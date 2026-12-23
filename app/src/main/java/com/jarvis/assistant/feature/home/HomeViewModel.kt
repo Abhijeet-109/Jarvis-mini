@@ -6,6 +6,7 @@ import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.core.model.JarvisRoute
 import com.jarvis.assistant.data.local.BackendConfigStore
+import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.di.AppContainer
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
@@ -26,12 +27,14 @@ class HomeViewModel(
     ttsEngine: TextToSpeechEngine? = null,
     backendConfigStore: BackendConfigStore? = null,
     backendClient: JarvisBackendClient? = null,
+    historyRepository: HistoryRepository? = null,
     private val coordinator: VoiceCoordinator = VoiceCoordinator(
         initialState = initialState,
         sttEngine = sttEngine,
         ttsEngine = ttsEngine,
         backendConfigStore = backendConfigStore,
         backendClient = backendClient,
+        historyRepository = historyRepository,
     ),
 ) : ViewModel() {
 
@@ -74,6 +77,8 @@ class HomeViewModel(
     fun onCancelActive() = coordinator.onCancelActive()
 
     fun onDismissNotice() = coordinator.onDismissNotice()
+
+    fun clearHistory() = coordinator.clearHistory()
 
     fun onTextCommandSubmitted(rawText: String) = coordinator.onTextCommandSubmitted(rawText)
 

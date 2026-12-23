@@ -48,10 +48,9 @@ fun HistoryEntry(
                 modifier = Modifier.padding(top = 4.dp, end = 40.dp),
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = item.assistantReply,
-                style = MaterialTheme.typography.bodyLarge,
-                color = AlabasterBone,
+            FormattedReplyContent(
+                reply = item.assistantReply,
+                plainTextStyle = MaterialTheme.typography.bodyLarge,
             )
             if (!item.sourceTag.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))

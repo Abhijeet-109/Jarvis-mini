@@ -58,6 +58,7 @@ import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.ui.components.AlwaysListeningControl
 import com.jarvis.assistant.ui.components.CommandComposer
 import com.jarvis.assistant.ui.components.ComposerActionMode
+import com.jarvis.assistant.ui.components.FormattedReplyContent
 import com.jarvis.assistant.ui.components.InlineStatusStrip
 import com.jarvis.assistant.ui.components.JarvisBlob
 import com.jarvis.assistant.ui.components.JarvisTopBar
@@ -657,19 +658,30 @@ private fun SpeakingCopy(
             color = MutedAsh,
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = buildAnnotatedString {
-                append(words.take(cutoff).joinToString(" "))
-                if (cutoff < words.size) {
-                    append(" ")
-                    withStyle(SpanStyle(color = AlabasterSoft)) {
-                        append(words.drop(cutoff).joinToString(" "))
+        val hasTaskLines = remember(response) {
+            com.jarvis.assistant.core.model.TaskLineParser.parse(response)
+                .any { it is com.jarvis.assistant.core.model.ReplySegment.TaskRow }
+        }
+        if (hasTaskLines) {
+            FormattedReplyContent(
+                reply = response,
+                plainTextStyle = MaterialTheme.typography.bodyLarge,
+            )
+        } else {
+            Text(
+                text = buildAnnotatedString {
+                    append(words.take(cutoff).joinToString(" "))
+                    if (cutoff < words.size) {
+                        append(" ")
+                        withStyle(SpanStyle(color = AlabasterSoft)) {
+                            append(words.drop(cutoff).joinToString(" "))
+                        }
                     }
-                }
-            },
-            style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 30.sp),
-            color = AlabasterBone,
-        )
+                },
+                style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 30.sp),
+                color = AlabasterBone,
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
         HorizontalDivider(thickness = 1.dp, color = HairlineRule)
         Spacer(modifier = Modifier.height(12.dp))

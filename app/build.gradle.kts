@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -78,6 +79,11 @@ dependencies {
 
     // Offline keyword spotting (official k2-fsa/sherpa-onnx v2.0.4 static-link AAR)
     implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
+
+    // Local conversation history persistence (Room)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // Local unit tests
     testImplementation(libs.junit)
