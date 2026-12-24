@@ -114,6 +114,7 @@ object ReminderVoiceCommandParser {
 class CustomReminderEngine(
     context: Context?,
     val audioCache: AlertAudioCache? = null,
+    private val alarmScheduler: TaskReminderScheduler? = context?.let { TaskReminderScheduler(it) },
     private val onReminderDue: (reminder: CustomReminder, attemptNumber: Int) -> Unit,
 ) {
     private val prefs = context?.applicationContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -140,8 +141,57 @@ class CustomReminderEngine(
     init {
         loadFromPrefs()
         markOverdueAsMissedOnBoot()
+        rescheduleAllUpcomingAlarms()
         publishList()
         startTicker()
+    }
+
+    /**
+     * Re-registers exact [android.app.AlarmManager] wakeups for all upcoming alerts.
+     * Called on init, reboot (`BOOT_COMPLETED`), and app update (`MY_PACKAGE_REPLACED`).
+     */
+    fun rescheduleAllUpcomingAlarms() {
+        val scheduler = alarmScheduler ?: return
+        val upcoming = synchronized(lock) { reminders.filter { !it.isExhausted } }
+        for (r in upcoming) {
+            val attempt = (r.alertCount + 1).coerceIn(1, CustomReminder.MAX_ALERTS)
+            scheduler.scheduleExactAlert(r.id, r.title, r.nextAlertMillis, attempt)
+        }
+        if (upcoming.isNotEmpty()) {
+            Log.d(TAG, "Rescheduled ${upcoming.size} exact alarm(s)")
+        }
+    }
+
+    /**
+     * Invoked directly by [TaskReminderReceiver] when an exact [android.app.AlarmManager] alarm fires,
+     * even if Always-listening is OFF or the device was in Doze.
+     */
+    fun handleExactAlarmFired(alertId: String, attemptNumber: Int) {
+        val fired = synchronized(lock) {
+            val idx = reminders.indexOfFirst { it.id == alertId }
+            if (idx < 0) return
+            val hit = reminders[idx]
+            if (hit.isExhausted) return
+            val updatedCount = maxOf(hit.alertCount + 1, attemptNumber).coerceAtMost(CustomReminder.MAX_ALERTS)
+            val nextMs = System.currentTimeMillis() + hit.snoozeMinutes * 60_000L
+            val updated = hit.copy(
+                alertCount = updatedCount,
+                nextAlertMillis = nextMs,
+                status = if (updatedCount >= CustomReminder.MAX_ALERTS) AlertStatus.FIRED else AlertStatus.UPCOMING,
+                enabled = updatedCount < CustomReminder.MAX_ALERTS,
+            )
+            reminders[idx] = updated
+            saveToPrefs()
+            updated to updatedCount
+        }
+        val (reminder, attempt) = fired
+        if (attempt < CustomReminder.MAX_ALERTS && reminder.enabled) {
+            alarmScheduler?.scheduleExactAlert(reminder.id, reminder.title, reminder.nextAlertMillis, attempt + 1)
+        }
+        activePromptReminder = reminder
+        publishList()
+        Log.d(TAG, "Exact AlarmManager fired attempt #$attempt/${CustomReminder.MAX_ALERTS} for '${reminder.title}'")
+        onReminderDue(reminder, attempt)
     }
 
     fun startTicker() {
@@ -193,6 +243,7 @@ class CustomReminderEngine(
             reminders.add(item)
             saveToPrefs()
         }
+        alarmScheduler?.scheduleExactAlert(item.id, item.title, item.nextAlertMillis, attemptNumber = 1)
         audioCache?.preCacheBothStages(item.id, item.title)
         publishList()
         return item
@@ -256,6 +307,7 @@ class CustomReminderEngine(
             reminders.removeAll { it.id == id }
             saveToPrefs()
         }
+        alarmScheduler?.cancelExactAlert(id)
         audioCache?.deleteForAlert(id)
         publishList()
     }
@@ -297,6 +349,7 @@ class CustomReminderEngine(
             }
         }
         for (item in newlyAdded) {
+            alarmScheduler?.scheduleExactAlert(item.id, item.title, item.nextAlertMillis, attemptNumber = 1)
             audioCache?.preCacheBothStages(item.id, item.title)
         }
         if (newlyAdded.isNotEmpty()) {

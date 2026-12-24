@@ -83,6 +83,7 @@ class AppContainer(
         CustomReminderEngine(
             context = ctx,
             audioCache = alertAudioCache,
+            alarmScheduler = reminderScheduler,
         ) { reminder, attempt ->
             voiceCoordinator.handleCustomReminderFired(reminder, attempt)
         }

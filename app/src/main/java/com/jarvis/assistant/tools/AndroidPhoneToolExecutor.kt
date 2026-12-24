@@ -46,6 +46,7 @@ class AndroidPhoneToolExecutor(
         PhoneToolCommand.VolumeUp -> adjustVolume(AudioManager.ADJUST_RAISE)
         PhoneToolCommand.VolumeDown -> adjustVolume(AudioManager.ADJUST_LOWER)
         is PhoneToolCommand.VolumeSetPercent -> setVolumePercent(command.percent)
+        is PhoneToolCommand.VolumeAdjustBy -> adjustVolumeBy(command.deltaPercent)
         PhoneToolCommand.VolumeMute -> muteMediaVolume()
         is PhoneToolCommand.OpenApp -> openInstalledApp(command.appName)
         PhoneToolCommand.BatteryLevel -> readBatteryLevel()
@@ -110,6 +111,19 @@ class AndroidPhoneToolExecutor(
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI)
         val actual = currentMusicVolumePercent()
         PhoneToolResult(true, pick("Volume set to $actual percent, sir.", "Set to $actual percent, sir."))
+    }.getOrElse {
+        PhoneToolResult(false, "Android blocked that volume change, sir.")
+    }
+
+    private fun adjustVolumeBy(deltaPercent: Int): PhoneToolResult = runCatching {
+        val current = currentMusicVolumePercent()
+        val targetPercent = (current + deltaPercent).coerceIn(0, 100)
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val targetIndex = ((max * targetPercent) / 100f).roundToInt().coerceIn(0, max)
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetIndex, AudioManager.FLAG_SHOW_UI)
+        val actual = currentMusicVolumePercent()
+        val verb = if (deltaPercent >= 0) "Raised" else "Lowered"
+        PhoneToolResult(true, "$verb volume to $actual percent, sir.")
     }.getOrElse {
         PhoneToolResult(false, "Android blocked that volume change, sir.")
     }
@@ -182,13 +196,32 @@ class AndroidPhoneToolExecutor(
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         return runCatching {
+            val isAppForeground = isJarvisInForeground()
             val canOverlay = Settings.canDrawOverlays(appContext)
+            if (!isAppForeground && !canOverlay) {
+                // On Android 10+ background activity launches are silently blocked without overlay permission.
+                return PhoneToolResult(
+                    succeeded = false,
+                    spokenReply = "Android blocked opening $label from the background. Please allow display over other apps, sir.",
+                    needsOverlayPermission = true,
+                )
+            }
             appContext.startActivity(launch)
-            if (!canOverlay) {
-                // Note: from foreground this always succeeds; from background Android 12+ may silently block.
+            // Verify briefly if our own process moved out of foreground (honest verification without private UsageStats).
+            val verified = if (isAppForeground) {
+                runCatching { Thread.sleep(220L) }
+                !isJarvisInForeground()
+            } else {
+                canOverlay
+            }
+            if (verified) {
                 PhoneToolResult(true, pick("Opening $label, sir.", "Launching $label, sir."))
             } else {
-                PhoneToolResult(true, pick("Opening $label, sir.", "Launching $label, sir."))
+                PhoneToolResult(
+                    succeeded = false,
+                    spokenReply = "I requested $label, sir, but Android didn't confirm it opened.",
+                    needsOverlayPermission = !canOverlay,
+                )
             }
         }.getOrElse {
             val needsOverlay = !Settings.canDrawOverlays(appContext)
@@ -202,6 +235,14 @@ class AndroidPhoneToolExecutor(
                 needsOverlayPermission = needsOverlay,
             )
         }
+    }
+
+    private fun isJarvisInForeground(): Boolean {
+        val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            ?: return false
+        val info = android.app.ActivityManager.RunningAppProcessInfo()
+        android.app.ActivityManager.getMyMemoryState(info)
+        return info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private fun pick(first: String, second: String): String =

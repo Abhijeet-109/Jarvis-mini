@@ -10,6 +10,7 @@ sealed interface PhoneToolCommand {
     data object VolumeUp : PhoneToolCommand
     data object VolumeDown : PhoneToolCommand
     data class VolumeSetPercent(val percent: Int) : PhoneToolCommand
+    data class VolumeAdjustBy(val deltaPercent: Int) : PhoneToolCommand
     data object VolumeMute : PhoneToolCommand
     data class OpenApp(val appName: String) : PhoneToolCommand
     data object BatteryLevel : PhoneToolCommand
@@ -52,7 +53,10 @@ object LocalCommandRouter {
     )
 
     private val volumeSetRegex = Regex(
-        """^(?:set\s+)?(?:the\s+)?(?:volume|sound)\s+(?:to\s+)?(\d{1,3})\s*(?:%|percent)?$""",
+        """^(?:set|turn|put|raise|lower|increase|decrease|bring|take)?\s*(?:the\s+)?(?:volume|sound)\s*(?:up|down)?\s*(?:to|at)?\s*(\d{1,3})\s*(?:%|percent)?$""",
+    )
+    private val volumeAdjustByRegex = Regex(
+        """^(?:turn|raise|lower|increase|decrease|bump|push|volume|sound)?\s*(?:the\s+)?(?:volume|sound)?\s*(up|down|louder|quieter)\s+by\s+(\d{1,3})\s*(?:%|percent)?$""",
     )
     private val openAppRegex = Regex(
         """^(?:open|launch|start)\s+(?:the\s+)?(.+?)(?:\s+app)?$""",
@@ -149,6 +153,14 @@ object LocalCommandRouter {
         }
         if (text in setOf("mute", "mute volume", "mute the volume", "mute sound", "silence", "mute media")) {
             return PhoneToolCommand.VolumeMute
+        }
+        volumeAdjustByRegex.matchEntire(text)?.let { match ->
+            val dir = match.groupValues[1]
+            val delta = match.groupValues[2].toIntOrNull()
+            if (delta != null && delta in 1..100) {
+                val signed = if (dir == "down" || dir == "quieter") -delta else delta
+                return PhoneToolCommand.VolumeAdjustBy(signed)
+            }
         }
         volumeSetRegex.matchEntire(text)?.let { match ->
             val pct = match.groupValues[1].toIntOrNull()

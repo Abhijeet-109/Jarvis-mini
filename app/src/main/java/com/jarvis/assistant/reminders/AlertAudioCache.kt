@@ -68,9 +68,10 @@ class AlertAudioCache(
         )
         val bytes = outcome.pcmBytes
         if (bytes != null && bytes.size >= 64) {
+            val normalized = com.jarvis.assistant.voice.tts.PcmLoudnessNormalizer.normalizeAndLimit(bytes)
             runCatching {
-                fileFor(alertId, stage).writeBytes(bytes)
-                Log.d(TAG, "Cached alert audio alert=$alertId stage=$stage (${bytes.size} bytes)")
+                fileFor(alertId, stage).writeBytes(normalized)
+                Log.d(TAG, "Cached normalized alert audio alert=$alertId stage=$stage (${normalized.size} bytes)")
             }.onFailure { err ->
                 Log.w(TAG, "Failed writing cached alert audio: ${err.message}")
             }

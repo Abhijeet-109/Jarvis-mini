@@ -59,15 +59,21 @@ class JarvisListeningService : Service() {
 
     private val recordingCallback = object : AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
-            // Do not mistake our own SpeechRecognizer (com.google.android.tts) handoff for another app.
             val currentStatus = coordinator.uiState.value.status
+            val musicActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+            val silencedCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                configs.count { it.isClientSilenced }
+            } else {
+                0
+            }
+            Log.d(
+                TAG,
+                "Mic config changed: count=${configs.size} silenced=$silencedCount musicActive=$musicActive state=$currentStatus",
+            )
+            // Do not mistake our own SpeechRecognizer (com.google.android.tts) handoff for another app.
             if (currentStatus != AssistantStatus.IDLE) return
 
-            val otherAppUsingMic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                configs.any { it.isClientSilenced }
-            } else {
-                false
-            }
+            val otherAppUsingMic = silencedCount > 0
             if (otherAppUsingMic && !userPaused && systemPausedReason == null) {
                 systemPausedReason = "Paused — another app is using the microphone"
                 coordinator.pauseFromService(systemPausedReason)
@@ -161,7 +167,7 @@ class JarvisListeningService : Service() {
                 userPaused = false
                 systemPausedReason = null
                 stoppedByUser = false
-                requestTransientAudioFocus()
+                Log.d(TAG, "Service started (musicActive=${runCatching { audioManager.isMusicActive }.getOrDefault(false)})")
                 acquireWakeLock()
                 coordinator.setBackgroundServiceActive(true, paused = false)
                 observeCoordinatorState()

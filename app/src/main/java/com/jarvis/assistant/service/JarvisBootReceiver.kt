@@ -13,6 +13,9 @@ class JarvisBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // Re-register exact AlarmManager wakeups for every upcoming alert after reboot or update.
+        val app = context.applicationContext as? com.jarvis.assistant.JarvisApp
+        app?.appContainer?.customReminderEngine?.rescheduleAllUpcomingAlarms()
         val prefs = WakeWordPreferences(context)
         if (prefs.loadAlwaysListening()) {
             val reason = if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {

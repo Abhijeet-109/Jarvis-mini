@@ -404,9 +404,10 @@ class VoiceCoordinator(
             startSpeakingCadence()
             cartesia.playCachedPcm(
                 pcmBytes = cachedPcm,
+                useAlarmStream = true,
                 onFirstAudioWritten = {
                     val gap = (System.currentTimeMillis() - chimeEndedMs).coerceAtLeast(0L)
-                    logD("Instant alert chime->speech gap=${gap}ms (cached PCM, 0 network)")
+                    logD("Instant alert chime->speech gap=${gap}ms (cached PCM, USAGE_ALARM, 0 network)")
                     _uiState.update { it.copy(lastChimeToSpeechGapMs = gap) }
                 },
                 onDone = { finishCallback() },

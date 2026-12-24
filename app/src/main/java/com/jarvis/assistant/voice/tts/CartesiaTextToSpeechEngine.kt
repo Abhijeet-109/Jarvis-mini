@@ -233,13 +233,29 @@ class CartesiaTextToSpeechEngine(
     fun getVoiceBoost(): Float = currentBoost
 
     /**
-     * Plays pre-cached raw PCM bytes immediately with ZERO network call (used by instant alerts).
+     * Plays pre-cached raw PCM bytes immediately with ZERO network call.
+     * When [useAlarmStream] is true, routes through [AudioAttributes.USAGE_ALARM] with
+     * loudness normalization + soft peak limiter so alert speech matches chime loudness.
      */
-    fun playCachedPcm(pcmBytes: ByteArray, onFirstAudioWritten: (() -> Unit)? = null, onDone: () -> Unit) {
+    fun playCachedPcm(
+        pcmBytes: ByteArray,
+        useAlarmStream: Boolean = false,
+        onFirstAudioWritten: (() -> Unit)? = null,
+        onDone: () -> Unit,
+    ) {
         stop()
         _isSpeaking.value = true
         activeJob = scope.launch {
-            playPcmWithAmplitude(pcmBytes, onFirstAudioWritten)
+            val prepared = if (useAlarmStream) {
+                PcmLoudnessNormalizer.normalizeAndLimit(pcmBytes)
+            } else {
+                pcmBytes
+            }
+            playPcmWithAmplitude(
+                pcmBytes = prepared,
+                onFirstAudioWritten = onFirstAudioWritten,
+                useAlarmStream = useAlarmStream,
+            )
             _liveAmplitude.value = 0f
             _isSpeaking.value = false
             onDone()
@@ -338,6 +354,7 @@ class CartesiaTextToSpeechEngine(
     private fun playPcmWithAmplitude(
         pcmBytes: ByteArray,
         onFirstAudioWritten: (() -> Unit)?,
+        useAlarmStream: Boolean = false,
     ) {
         val minBuf = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
@@ -345,11 +362,12 @@ class CartesiaTextToSpeechEngine(
             AudioFormat.ENCODING_PCM_16BIT,
         ).coerceAtLeast(CHUNK_BYTES * 2)
 
+        val usage = if (useAlarmStream) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_ASSISTANT
         val track = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setUsage(usage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build(),
                 )
@@ -366,7 +384,11 @@ class CartesiaTextToSpeechEngine(
         }.getOrNull() ?: return
 
         activeTrack = track
-        val gainMb = VoiceBoostMath.loudnessGainMb(currentBoost)
+        if (useAlarmStream) {
+            val volScale = VoiceBoostMath.alertVolumeScale(boostPrefs?.loadAlertVolume() ?: VoiceBoostMath.DEFAULT_ALERT_VOLUME)
+            runCatching { track.setVolume(volScale) }
+        }
+        val gainMb = if (useAlarmStream) 300 else VoiceBoostMath.loudnessGainMb(currentBoost)
         val enhancer = if (gainMb > 0) {
             runCatching {
                 LoudnessEnhancer(track.audioSessionId).apply {

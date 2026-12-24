@@ -35,6 +35,7 @@ class SherpaOnnxWakeWordEngine(
     private var activeSensitivity: Float = WakeSensitivityConfig.DEFAULT_SENSITIVITY
     private var workerThread: Thread? = null
     private var audioRecord: AudioRecord? = null
+    private var restartCount: Int = 0
 
     private val tokenizer: WakePhraseTokenizer by lazy {
         runCatching {
@@ -83,7 +84,8 @@ class SherpaOnnxWakeWordEngine(
             try {
                 Log.d(
                     TAG,
-                    "Starting KWS sens=%.2f score=%.2f thr=%.2f spec=%s".format(
+                    "Starting KWS #%d sens=%.2f score=%.2f thr=%.2f spec=%s".format(
+                        ++restartCount,
                         tuning.sensitivity,
                         tuning.keywordsScore,
                         tuning.keywordsThreshold,
@@ -121,6 +123,9 @@ class SherpaOnnxWakeWordEngine(
                 val shortBuffer = ShortArray(CHUNK_SAMPLES)
                 val floatBuffer = FloatArray(CHUNK_SAMPLES)
                 var lastLevelEmitNs = 0L
+                var lastHeartbeatNs = System.nanoTime()
+                var maxRmsSinceBeat = 0f
+                var chunksSinceBeat = 0
 
                 while (runningFlag.get()) {
                     val read = activeRecorder.read(shortBuffer, 0, shortBuffer.size)
@@ -140,8 +145,24 @@ class SherpaOnnxWakeWordEngine(
                         sumSq += s * s
                     }
                     val rms = sqrt(sumSq / read).toFloat()
+                    if (rms > maxRmsSinceBeat) maxRmsSinceBeat = rms
+                    chunksSinceBeat++
 
                     val nowNs = System.nanoTime()
+                    if (nowNs - lastHeartbeatNs > HEARTBEAT_INTERVAL_NS) {
+                        Log.d(
+                            TAG,
+                            "KWS heartbeat chunks=%d maxRms=%.4f sens=%.2f restart=%d".format(
+                                chunksSinceBeat,
+                                maxRmsSinceBeat,
+                                tuning.sensitivity,
+                                restartCount,
+                            ),
+                        )
+                        lastHeartbeatNs = nowNs
+                        maxRmsSinceBeat = 0f
+                        chunksSinceBeat = 0
+                    }
                     if (nowNs - lastLevelEmitNs > LEVEL_EMIT_INTERVAL_NS) {
                         lastLevelEmitNs = nowNs
                         onEvent(WakeWordEvent.AudioLevel((rms * 6f).coerceIn(0f, 1f)))
@@ -340,6 +361,7 @@ class SherpaOnnxWakeWordEngine(
         const val SAMPLE_RATE = 16_000
         const val CHUNK_SAMPLES = 1_280
         const val LEVEL_EMIT_INTERVAL_NS = 70_000_000L
+        const val HEARTBEAT_INTERVAL_NS = 5_000_000_000L
         const val CONTINUED_SPEECH_CHUNKS = 2
         const val CONTINUED_SPEECH_RMS_THRESHOLD = 0.030f
     }

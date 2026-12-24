@@ -128,6 +128,58 @@ class TaskReminderScheduler(
         runCatching { alarmManager.cancel(pending) }
     }
 
+    /**
+     * Schedules an exact [AlarmManager] wakeup for a single [CustomReminder] alert ID.
+     * Fires even in Doze and when Always-listening is OFF.
+     */
+    fun scheduleExactAlert(alertId: String, title: String, triggerAtMillis: Long, attemptNumber: Int) {
+        if (triggerAtMillis <= System.currentTimeMillis() - 5_000L) return
+        val code = TaskReminderPlanner.stableCode(alertId, "attempt-$attemptNumber", ReminderKind.DUE_CHECK_IN)
+        val intent = Intent(appContext, TaskReminderReceiver::class.java).apply {
+            action = TaskReminderReceiver.ACTION_CUSTOM_ALERT
+            putExtra(TaskReminderReceiver.EXTRA_ALERT_ID, alertId)
+            putExtra(TaskReminderReceiver.EXTRA_TITLE, title)
+            putExtra(TaskReminderReceiver.EXTRA_ATTEMPT, attemptNumber)
+            putExtra(TaskReminderReceiver.EXTRA_REQUEST_CODE, code)
+        }
+        val pending = PendingIntent.getBroadcast(
+            appContext,
+            code,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+        runCatching {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+                Log.d(TAG, "Scheduled exact AlarmManager wakeup id=$alertId attempt=$attemptNumber at=$triggerAtMillis")
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+                Log.w(TAG, "Exact alarm permission denied; using setAndAllowWhileIdle for id=$alertId")
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to schedule alert alarm: ${err.message}")
+        }
+    }
+
+    fun cancelExactAlert(alertId: String) {
+        for (attempt in 1..CustomReminder.MAX_ALERTS) {
+            val code = TaskReminderPlanner.stableCode(alertId, "attempt-$attempt", ReminderKind.DUE_CHECK_IN)
+            cancel(code)
+        }
+    }
+
+    fun canScheduleExact(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+
     private fun schedulePlan(plan: ScheduledReminderPlan) {
         scheduleExactOrFallback(
             requestCode = plan.requestCode,

@@ -32,6 +32,14 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val coordinator = app.appContainer.voiceCoordinator
 
         when (intent.action) {
+            ACTION_CUSTOM_ALERT -> {
+                val alertId = intent.getStringExtra(EXTRA_ALERT_ID).orEmpty()
+                val attempt = intent.getIntExtra(EXTRA_ATTEMPT, 1)
+                Log.d(TAG, "Exact AlarmManager woke receiver id=$alertId attempt=$attempt")
+                if (alertId.isNotBlank()) {
+                    app.appContainer.customReminderEngine?.handleExactAlarmFired(alertId, attempt)
+                }
+            }
             ACTION_MARK_DONE -> {
                 NotificationManagerCompat.from(context).cancel(requestCode)
                 Log.d(TAG, "Action MARK_DONE for '$title'")
@@ -167,11 +175,14 @@ class TaskReminderReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "JarvisReminder"
         const val CHANNEL_REMINDERS = "jarvis_reminders"
+        const val ACTION_CUSTOM_ALERT = "com.jarvis.assistant.reminder.CUSTOM_ALERT"
         const val ACTION_HEADS_UP = "com.jarvis.assistant.reminder.HEADS_UP"
         const val ACTION_DUE_CHECK = "com.jarvis.assistant.reminder.DUE_CHECK"
         const val ACTION_MARK_DONE = "com.jarvis.assistant.reminder.MARK_DONE"
         const val ACTION_SNOOZE_15 = "com.jarvis.assistant.reminder.SNOOZE_15"
         const val ACTION_CANCEL = "com.jarvis.assistant.reminder.CANCEL"
+        const val EXTRA_ALERT_ID = "extra_alert_id"
+        const val EXTRA_ATTEMPT = "extra_attempt"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_REQUEST_CODE = "extra_request_code"
 
