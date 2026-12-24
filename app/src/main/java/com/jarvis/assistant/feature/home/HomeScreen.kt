@@ -465,11 +465,7 @@ private fun IdleCopy(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = if (isPreviewMode || wakeWordEnabled) {
-                "Waiting for \u201C$wakePhrase\u201D"
-            } else {
-                "Ready to listen"
-            },
+            text = "Waiting for your command.",
             style = MaterialTheme.typography.headlineSmall,
             color = AlabasterBone,
         )
@@ -567,40 +563,46 @@ private fun ProcessingCopy(
     commandEcho: String,
     hint: String,
 ) {
-    val transition = rememberInfiniteTransition(label = "thinkingPips")
-    val pulse by transition.animateFloat(
+    val transition = rememberInfiniteTransition(label = "thinkingArc")
+    val sweepAngle by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
-        label = "pipPulse",
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        label = "arcRotation",
     )
+    val stageLabel = when {
+        hint.contains("server", ignoreCase = true) || hint.contains("jarvis", ignoreCase = true) -> "Contacting"
+        hint.contains("voice", ignoreCase = true) || hint.contains("reply", ignoreCase = true) -> "Preparing reply"
+        else -> "Understanding"
+    }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "THINKING",
+            text = stageLabel.uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
             color = BurnishedAmber,
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (i in 0..2) {
-                val active = abs(pulse - i) < 0.7f
-                Box(
-                    modifier = Modifier
-                        .width(16.dp)
-                        .height(2.5.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(
-                            when {
-                                active && i == 0 -> BurnishedAmber
-                                active -> AmberDeep
-                                else -> HairlineRule
-                            },
-                        ),
-                )
-            }
+        Spacer(modifier = Modifier.height(12.dp))
+        androidx.compose.foundation.Canvas(modifier = Modifier.size(34.dp)) {
+            drawArc(
+                color = HairlineRule,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
+            )
+            drawArc(
+                color = BurnishedAmber,
+                startAngle = sweepAngle,
+                sweepAngle = 92f,
+                useCenter = false,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 2.5.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = commandEcho,
             style = MaterialTheme.typography.bodyLarge,

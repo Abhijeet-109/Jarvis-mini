@@ -35,8 +35,10 @@ class AlertAudioCache(
 
     fun getCachedPcm(alertId: String, stage: Int): ByteArray? {
         val f = fileFor(alertId, stage)
-        if (!f.exists() || f.length() < 64L) return null
-        return runCatching { f.readBytes() }.getOrNull()
+        if (f.exists() && f.length() >= 64L) {
+            return runCatching { f.readBytes() }.getOrNull()
+        }
+        return null
     }
 
     fun hasCachedAudio(alertId: String, stage: Int): Boolean {

@@ -177,6 +177,8 @@ class CartesiaTextToSpeechEngine(
     private val fallback: TextToSpeechEngine,
     private val configStore: CartesiaConfigStore,
     private val boostPrefs: VoiceBoostPreferences? = null,
+    private val voicePack: BundledVoicePackPlayer? = null,
+    private val replyCache: PersistentReplyCache? = null,
     private val fetcher: CartesiaHttpFetcher = DefaultCartesiaHttpFetcher(),
 ) : TextToSpeechEngine {
 
@@ -271,9 +273,37 @@ class CartesiaTextToSpeechEngine(
 
         stop()
 
+        // 1. Bundled Cartesia voice pack (instant, offline, zero credit spend)
+        val packPcm = voicePack?.resolvePcmForText(cleaned)
+        if (packPcm != null) {
+            _activeSourceLabel.value = "Benedict · Pack"
+            _isSpeaking.value = true
+            activeJob = scope.launch {
+                playPcmWithAmplitude(packPcm, onFirstAudioWritten = null)
+                _liveAmplitude.value = 0f
+                _isSpeaking.value = false
+                onDone()
+            }
+            return
+        }
+
+        // 2. Saved live Cartesia reply cache (instant, offline, zero credit spend)
+        val cachedReplyPcm = replyCache?.get(cleaned)
+        if (cachedReplyPcm != null) {
+            _activeSourceLabel.value = "Benedict · Cached"
+            _isSpeaking.value = true
+            activeJob = scope.launch {
+                playPcmWithAmplitude(cachedReplyPcm, onFirstAudioWritten = null)
+                _liveAmplitude.value = 0f
+                _isSpeaking.value = false
+                onDone()
+            }
+            return
+        }
+
         val cfg = configStore.load()
         if (!cfg.hasAnyKey) {
-            _activeSourceLabel.value = CartesiaKeyFailover.ActiveSource.FALLBACK_ANDROID.label
+            _activeSourceLabel.value = fallback.displayName
             fallback.speak(text, onDone)
             return
         }
@@ -293,13 +323,15 @@ class CartesiaTextToSpeechEngine(
             _activeSourceLabel.value = outcome.source.label
 
             if (outcome.pcmBytes == null) {
-                Log.w(TAG, "Cartesia unavailable/exhausted; falling back to Android TTS")
+                Log.w(TAG, "Cartesia unavailable/exhausted; falling back to on-device Piper (no Android TTS)")
                 _liveAmplitude.value = 0f
                 _isSpeaking.value = false
                 fallback.speak(text, onDone)
                 return@launch
             }
 
+            // Save every live Cartesia reply for future offline/instant reuse.
+            replyCache?.put(cleaned, outcome.pcmBytes)
             playPcmWithAmplitude(outcome.pcmBytes, onFirstAudioWritten = null)
             _liveAmplitude.value = 0f
             _isSpeaking.value = false

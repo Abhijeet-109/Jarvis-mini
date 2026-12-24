@@ -23,8 +23,10 @@ import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
 import com.jarvis.assistant.voice.stt.AndroidSpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
-import com.jarvis.assistant.voice.tts.AndroidTextToSpeechEngine
+import com.jarvis.assistant.voice.tts.BundledVoicePackPlayer
 import com.jarvis.assistant.voice.tts.CartesiaTextToSpeechEngine
+import com.jarvis.assistant.voice.tts.PersistentReplyCache
+import com.jarvis.assistant.voice.tts.SherpaOnnxPiperTtsEngine
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
 import com.jarvis.assistant.voice.tts.VoiceBoostMath
 import com.jarvis.assistant.voice.tts.VoiceBoostPreferences
@@ -46,15 +48,19 @@ class AppContainer(
     val speechToTextEngine: SpeechToTextEngine? = context?.let { AndroidSpeechToTextEngine(it) },
     val cartesiaConfigStore: CartesiaConfigStore? = context?.let { KeystoreCartesiaConfigStore(it) },
     val voiceBoostPrefs: VoiceBoostPreferences? = context?.let { VoiceBoostPreferences(it) },
-    val androidTtsEngine: TextToSpeechEngine? = context?.let { AndroidTextToSpeechEngine(it) },
-    val textToSpeechEngine: TextToSpeechEngine? = if (androidTtsEngine != null && cartesiaConfigStore != null) {
+    val bundledVoicePack: BundledVoicePackPlayer? = context?.let { BundledVoicePackPlayer(it) },
+    val persistentReplyCache: PersistentReplyCache? = context?.let { PersistentReplyCache(it) },
+    val piperTtsEngine: TextToSpeechEngine? = context?.let { SherpaOnnxPiperTtsEngine(it) },
+    val textToSpeechEngine: TextToSpeechEngine? = if (piperTtsEngine != null && cartesiaConfigStore != null) {
         CartesiaTextToSpeechEngine(
-            fallback = androidTtsEngine,
+            fallback = piperTtsEngine,
             configStore = cartesiaConfigStore,
             boostPrefs = voiceBoostPrefs,
+            voicePack = bundledVoicePack,
+            replyCache = persistentReplyCache,
         )
     } else {
-        androidTtsEngine
+        piperTtsEngine
     },
     val phoneToolExecutor: PhoneToolExecutor? = context?.let { AndroidPhoneToolExecutor(it) },
     val alertAudioCache: AlertAudioCache? = if (context != null && cartesiaConfigStore != null) {
@@ -133,7 +139,7 @@ class AppContainer(
             phoneToolExecutor = phoneToolExecutor,
             reminderScheduler = null,
             customReminderEngine = customReminderEngine,
-            fallbackTtsEngine = androidTtsEngine,
+            fallbackTtsEngine = piperTtsEngine,
             historyRepository = historyRepository,
             isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
         )
