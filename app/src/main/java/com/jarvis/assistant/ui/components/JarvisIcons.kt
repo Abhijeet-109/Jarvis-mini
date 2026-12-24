@@ -169,3 +169,99 @@ fun ChevronRightIcon(
         drawPath(p, tint, style = Stroke(width = s * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
+
+@Composable
+fun BellIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val s = this.size.minDimension
+        val sw = s * 0.08f
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val p = Path().apply {
+            moveTo(s * 0.22f, s * 0.72f)
+            lineTo(s * 0.78f, s * 0.72f)
+            cubicTo(s * 0.72f, s * 0.62f, s * 0.72f, s * 0.42f, s * 0.70f, s * 0.34f)
+            cubicTo(s * 0.66f, s * 0.20f, s * 0.34f, s * 0.20f, s * 0.30f, s * 0.34f)
+            cubicTo(s * 0.28f, s * 0.42f, s * 0.28f, s * 0.62f, s * 0.22f, s * 0.72f)
+        }
+        drawPath(p, tint, style = stroke)
+        drawArc(
+            color = tint,
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(s * 0.41f, s * 0.72f),
+            size = Size(s * 0.18f, s * 0.14f),
+            style = stroke,
+        )
+    }
+}
+
+@Composable
+fun PlusIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val s = this.size.minDimension
+        val sw = s * 0.09f
+        drawLine(tint, Offset(s * 0.5f, s * 0.20f), Offset(s * 0.5f, s * 0.80f), sw, StrokeCap.Round)
+        drawLine(tint, Offset(s * 0.20f, s * 0.5f), Offset(s * 0.80f, s * 0.5f), sw, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun LinkIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val s = this.size.minDimension
+        val stroke = Stroke(width = s * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawCircle(tint, radius = s * 0.26f, center = Offset(s * 0.5f, s * 0.5f), style = stroke)
+        drawLine(tint, Offset(s * 0.18f, s * 0.5f), Offset(s * 0.82f, s * 0.5f), s * 0.06f, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun VoiceWaveIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val s = this.size.minDimension
+        val sw = s * 0.085f
+        drawLine(tint, Offset(s * 0.20f, s * 0.42f), Offset(s * 0.20f, s * 0.58f), sw, StrokeCap.Round)
+        drawLine(tint, Offset(s * 0.40f, s * 0.24f), Offset(s * 0.40f, s * 0.76f), sw, StrokeCap.Round)
+        drawLine(tint, Offset(s * 0.60f, s * 0.34f), Offset(s * 0.60f, s * 0.66f), sw, StrokeCap.Round)
+        drawLine(tint, Offset(s * 0.80f, s * 0.44f), Offset(s * 0.80f, s * 0.56f), sw, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun TrashIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val s = this.size.minDimension
+        val sw = s * 0.08f
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawLine(tint, Offset(s * 0.20f, s * 0.28f), Offset(s * 0.80f, s * 0.28f), sw, StrokeCap.Round)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(s * 0.28f, s * 0.28f),
+            size = Size(s * 0.44f, s * 0.54f),
+            cornerRadius = CornerRadius(s * 0.06f, s * 0.06f),
+            style = stroke,
+        )
+        drawLine(tint, Offset(s * 0.40f, s * 0.18f), Offset(s * 0.60f, s * 0.18f), sw, StrokeCap.Round)
+    }
+}

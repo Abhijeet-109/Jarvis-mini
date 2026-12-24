@@ -19,14 +19,16 @@ class CartesiaFailoverTest {
             config = config,
             transcript = "Good evening, sir.",
             delivery = delivery,
-        ) { key, _, _, _ ->
-            calls.add(key)
-            if (key == "key-1") {
-                CartesiaFetchResult.QuotaOrAuthError(402)
-            } else {
-                CartesiaFetchResult.Success(byteArrayOf(1, 2, 3, 4))
-            }
-        }
+            volume = 1.35f,
+            fetcher = { key, _, _, _, _ ->
+                calls.add(key)
+                if (key == "key-1") {
+                    CartesiaFetchResult.QuotaOrAuthError(402)
+                } else {
+                    CartesiaFetchResult.Success(byteArrayOf(1, 2, 3, 4))
+                }
+            },
+        )
 
         assertEquals(listOf("key-1", "key-2"), calls)
         assertEquals(CartesiaKeyFailover.ActiveSource.BACKUP, outcome.source)
@@ -41,9 +43,11 @@ class CartesiaFailoverTest {
             config = config,
             transcript = "At your service, sir.",
             delivery = delivery,
-        ) { _, _, _, _ ->
-            CartesiaFetchResult.QuotaOrAuthError(429)
-        }
+            volume = 1.35f,
+            fetcher = { _, _, _, _, _ ->
+                CartesiaFetchResult.QuotaOrAuthError(429)
+            },
+        )
 
         assertEquals(CartesiaKeyFailover.ActiveSource.FALLBACK_ANDROID, outcome.source)
         assertNull(outcome.pcmBytes)
@@ -58,10 +62,12 @@ class CartesiaFailoverTest {
             config = config,
             transcript = "Hello",
             delivery = delivery,
-        ) { _, _, _, _ ->
-            called = true
-            CartesiaFetchResult.Success(byteArrayOf(1, 2))
-        }
+            volume = 1.35f,
+            fetcher = { _, _, _, _, _ ->
+                called = true
+                CartesiaFetchResult.Success(byteArrayOf(1, 2))
+            },
+        )
 
         assertEquals(false, called)
         assertEquals(CartesiaKeyFailover.ActiveSource.FALLBACK_ANDROID, outcome.source)

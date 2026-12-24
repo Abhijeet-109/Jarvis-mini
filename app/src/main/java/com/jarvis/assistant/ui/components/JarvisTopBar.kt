@@ -43,6 +43,8 @@ fun JarvisTopBar(
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onDismissActive: () -> Unit,
+    onAlertsClick: () -> Unit = {},
+    hasActiveAlerts: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isActiveOverlay = status == AssistantStatus.WAKE_DETECTED ||
@@ -76,6 +78,21 @@ fun JarvisTopBar(
                 }
             } else {
                 if (status != AssistantStatus.PERMISSION_REQUIRED) {
+                    Box(contentAlignment = Alignment.Center) {
+                        IconButton(onClick = onAlertsClick, modifier = Modifier.size(48.dp)) {
+                            BellIcon(tint = if (hasActiveAlerts) BurnishedAmber else MutedAsh, size = 19.dp)
+                        }
+                        if (hasActiveAlerts) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 12.dp, end = 12.dp)
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(BurnishedAmber),
+                            )
+                        }
+                    }
                     IconButton(onClick = onHistoryClick, modifier = Modifier.size(48.dp)) {
                         HistoryIcon(tint = MutedAsh)
                     }

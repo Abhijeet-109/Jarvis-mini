@@ -3,6 +3,7 @@ package com.jarvis.assistant.voice.tts
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.audiofx.LoudnessEnhancer
 import android.util.Log
 import com.jarvis.assistant.data.local.CartesiaConfig
 import com.jarvis.assistant.data.local.CartesiaConfigStore
@@ -36,6 +37,7 @@ fun interface CartesiaHttpFetcher {
         config: CartesiaConfig,
         transcript: String,
         delivery: VoiceDelivery,
+        volume: Float,
     ): CartesiaFetchResult
 }
 
@@ -45,6 +47,7 @@ class DefaultCartesiaHttpFetcher : CartesiaHttpFetcher {
         config: CartesiaConfig,
         transcript: String,
         delivery: VoiceDelivery,
+        volume: Float,
     ): CartesiaFetchResult {
         var conn: HttpURLConnection? = null
         return try {
@@ -65,7 +68,7 @@ class DefaultCartesiaHttpFetcher : CartesiaHttpFetcher {
                     JSONObject()
                         .put("emotion", delivery.emotion)
                         .put("speed", delivery.speed.toDouble())
-                        .put("volume", 1.0),
+                        .put("volume", volume.toDouble()),
                 )
                 .toString()
 
@@ -138,19 +141,20 @@ object CartesiaKeyFailover {
         transcript: String,
         delivery: VoiceDelivery,
         fetcher: CartesiaHttpFetcher,
+        volume: Float = 1.35f,
     ): AttemptOutcome {
         val keys = buildList {
             if (config.primaryApiKey.isNotBlank()) add(ActiveSource.PRIMARY to config.primaryApiKey.trim())
             if (config.backupApiKey.isNotBlank()) add(ActiveSource.BACKUP to config.backupApiKey.trim())
         }
         for ((source, key) in keys) {
-            when (val res = fetcher.fetchPcm(key, config, transcript, delivery)) {
+            when (val res = fetcher.fetchPcm(key, config, transcript, delivery, volume)) {
                 is CartesiaFetchResult.Success -> return AttemptOutcome(res.pcmBytes, source)
                 is CartesiaFetchResult.QuotaOrAuthError -> continue
                 is CartesiaFetchResult.TransientError -> {
                     // Retry transient network blips once on the same key before switching voices/fallback.
                     runCatching { Thread.sleep(300L) }
-                    val retry = fetcher.fetchPcm(key, config, transcript, delivery)
+                    val retry = fetcher.fetchPcm(key, config, transcript, delivery, volume)
                     if (retry is CartesiaFetchResult.Success) {
                         return AttemptOutcome(retry.pcmBytes, source)
                     }
@@ -172,12 +176,16 @@ object CartesiaKeyFailover {
 class CartesiaTextToSpeechEngine(
     private val fallback: TextToSpeechEngine,
     private val configStore: CartesiaConfigStore,
+    private val boostPrefs: VoiceBoostPreferences? = null,
     private val fetcher: CartesiaHttpFetcher = DefaultCartesiaHttpFetcher(),
 ) : TextToSpeechEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeJob: Job? = null
     private var activeTrack: AudioTrack? = null
+    private var activeEnhancer: LoudnessEnhancer? = null
+    @Volatile
+    private var currentBoost: Float = boostPrefs?.loadBoost() ?: VoiceBoostMath.DEFAULT_BOOST
 
     private val _isSpeaking = MutableStateFlow(false)
     override val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
@@ -213,6 +221,31 @@ class CartesiaTextToSpeechEngine(
         _activeSourceLabel.value = initialSourceLabel()
     }
 
+    fun updateVoiceBoost(boost: Float) {
+        val clamped = boost.coerceIn(0f, 1f)
+        currentBoost = clamped
+        boostPrefs?.saveBoost(clamped)
+        runCatching {
+            activeEnhancer?.setTargetGain(VoiceBoostMath.loudnessGainMb(clamped))
+        }
+    }
+
+    fun getVoiceBoost(): Float = currentBoost
+
+    /**
+     * Plays pre-cached raw PCM bytes immediately with ZERO network call (used by instant alerts).
+     */
+    fun playCachedPcm(pcmBytes: ByteArray, onFirstAudioWritten: (() -> Unit)? = null, onDone: () -> Unit) {
+        stop()
+        _isSpeaking.value = true
+        activeJob = scope.launch {
+            playPcmWithAmplitude(pcmBytes, onFirstAudioWritten)
+            _liveAmplitude.value = 0f
+            _isSpeaking.value = false
+            onDone()
+        }
+    }
+
     override fun speak(text: String, onDone: () -> Unit) {
         val cleaned = SpeechTextCleaner.cleanForSpeech(text)
         if (cleaned.isEmpty()) {
@@ -230,6 +263,7 @@ class CartesiaTextToSpeechEngine(
         }
 
         val delivery = EmotionTuner.tuneFor(text)
+        val cartesiaVol = VoiceBoostMath.cartesiaVolume(currentBoost)
         _isSpeaking.value = true
 
         activeJob = scope.launch {
@@ -238,6 +272,7 @@ class CartesiaTextToSpeechEngine(
                 transcript = cleaned,
                 delivery = delivery,
                 fetcher = fetcher,
+                volume = cartesiaVol,
             )
             _activeSourceLabel.value = outcome.source.label
 
@@ -249,7 +284,7 @@ class CartesiaTextToSpeechEngine(
                 return@launch
             }
 
-            playPcmWithAmplitude(outcome.pcmBytes)
+            playPcmWithAmplitude(outcome.pcmBytes, onFirstAudioWritten = null)
             _liveAmplitude.value = 0f
             _isSpeaking.value = false
             onDone()
@@ -277,6 +312,10 @@ class CartesiaTextToSpeechEngine(
     override fun stop() {
         activeJob?.cancel()
         activeJob = null
+        val enh = activeEnhancer
+        activeEnhancer = null
+        runCatching { enh?.enabled = false }
+        runCatching { enh?.release() }
         val track = activeTrack
         activeTrack = null
         if (track != null) {
@@ -296,7 +335,10 @@ class CartesiaTextToSpeechEngine(
         fallback.shutdown()
     }
 
-    private fun playPcmWithAmplitude(pcmBytes: ByteArray) {
+    private fun playPcmWithAmplitude(
+        pcmBytes: ByteArray,
+        onFirstAudioWritten: (() -> Unit)?,
+    ) {
         val minBuf = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_OUT_MONO,
@@ -324,13 +366,31 @@ class CartesiaTextToSpeechEngine(
         }.getOrNull() ?: return
 
         activeTrack = track
+        val gainMb = VoiceBoostMath.loudnessGainMb(currentBoost)
+        val enhancer = if (gainMb > 0) {
+            runCatching {
+                LoudnessEnhancer(track.audioSessionId).apply {
+                    setTargetGain(gainMb)
+                    enabled = true
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+        activeEnhancer = enhancer
+
         try {
             track.play()
             var offset = 0
+            var notifiedFirst = false
             while (offset < pcmBytes.size && activeTrack === track) {
                 val len = minOf(CHUNK_BYTES, pcmBytes.size - offset)
                 val written = track.write(pcmBytes, offset, len)
                 if (written <= 0) break
+                if (!notifiedFirst) {
+                    notifiedFirst = true
+                    onFirstAudioWritten?.invoke()
+                }
 
                 // Compute real RMS amplitude from pcm_s16le samples for the 3D particle sphere.
                 var sumSq = 0.0
@@ -352,6 +412,9 @@ class CartesiaTextToSpeechEngine(
         } catch (_: Throwable) {
             // Cancelled or interrupted cleanly.
         } finally {
+            if (activeEnhancer === enhancer) activeEnhancer = null
+            runCatching { enhancer?.enabled = false }
+            runCatching { enhancer?.release() }
             if (activeTrack === track) activeTrack = null
             runCatching { track.stop() }
             runCatching { track.release() }

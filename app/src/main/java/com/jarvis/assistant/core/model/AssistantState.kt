@@ -1,15 +1,19 @@
 package com.jarvis.assistant.core.model
 
 import com.jarvis.assistant.data.local.BackendConfig
+import com.jarvis.assistant.reminders.AlertTone
+import com.jarvis.assistant.reminders.CustomReminder
 import com.jarvis.assistant.voice.tts.TtsVoiceOption
+import com.jarvis.assistant.voice.tts.VoiceBoostMath
 
 /**
- * Top-level navigation routes (3-route structure per design spec).
+ * Top-level navigation routes (4-route structure).
  * Voice states remain inside [HOME] rather than pushing separate screens.
  */
 enum class JarvisRoute {
     HOME,
     HISTORY,
+    ALERTS,
     SETTINGS,
 }
 
@@ -83,10 +87,16 @@ data class AssistantState(
     val cartesiaModelId: String = com.jarvis.assistant.data.local.CartesiaConfig.DEFAULT_MODEL_ID,
     val cartesiaActiveSource: String = "Android offline",
     val cartesiaPreviewStatus: String? = null,
+    val voiceBoost: Float = VoiceBoostMath.DEFAULT_BOOST,
     val availableTtsVoices: List<TtsVoiceOption> = emptyList(),
     val audioLevel: Float = 0f,
     val isPreviewMode: Boolean = false,
-    val appVersionLabel: String = "v2.0.0 (2)",
+    val devPreviewUnlocked: Boolean = false,
+    val appVersionLabel: String = "v3.0.0.0 (3)",
     val activeRemindersCount: Int = 0,
+    val alerts: List<CustomReminder> = emptyList(),
+    val defaultAlertTone: AlertTone = AlertTone.HARMONIC_BELL,
+    val defaultAlertVibrate: Boolean = true,
+    val lastChimeToSpeechGapMs: Long? = null,
     val history: List<HistoryItem> = emptyList(),
 )

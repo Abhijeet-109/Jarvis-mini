@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.core.model.JarvisRoute
+import com.jarvis.assistant.feature.alerts.AlertsScreen
 import com.jarvis.assistant.feature.history.HistoryScreen
 import com.jarvis.assistant.feature.home.HomeScreen
 import com.jarvis.assistant.feature.home.HomeViewModel
@@ -28,6 +29,10 @@ import com.jarvis.assistant.feature.settings.SettingsScreen
 import com.jarvis.assistant.service.JarvisListeningService
 import com.jarvis.assistant.service.JarvisNotificationHelper
 import com.jarvis.assistant.ui.theme.JarvisTheme
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
 
 /**
  * Single launcher Activity hosting the Acoustic Obsidian Compose UI,
@@ -72,6 +77,24 @@ class MainActivity : ComponentActivity() {
         )
 
         val appContainer = (application as JarvisApp).appContainer
+        appContainer.voiceCoordinator.bindDeviceCallbacks(
+            haptic = {
+                window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            },
+            requestOverlay = {
+                if (!Settings.canDrawOverlays(this)) {
+                    runCatching {
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName"),
+                            ),
+                        )
+                    }
+                }
+            },
+            vibrate = { performReminderVibration() },
+        )
         viewModel = ViewModelProvider(
             this,
             HomeViewModel.provideFactory(appContainer),
@@ -98,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         state = uiState,
                         isDebugBuild = viewModel.isDebugBuild,
                         onHistoryClick = { viewModel.navigateTo(JarvisRoute.HISTORY) },
+                        onAlertsClick = { viewModel.navigateTo(JarvisRoute.ALERTS) },
                         onSettingsClick = { viewModel.navigateTo(JarvisRoute.SETTINGS) },
                         onRequestListening = {
                             if (viewModel.onRequestListening()) {
@@ -132,9 +156,20 @@ class MainActivity : ComponentActivity() {
                         onSendCommand = viewModel::onTextCommandSubmitted,
                         onClearHistory = viewModel::clearHistory,
                     )
+                    JarvisRoute.ALERTS -> AlertsScreen(
+                        state = uiState,
+                        onBackClick = { viewModel.navigateBack() },
+                        onAddAlert = viewModel::addManualAlert,
+                        onUpdateAlert = viewModel::updateAlert,
+                        onToggleAlert = viewModel::toggleAlert,
+                        onDeleteAlert = viewModel::deleteAlert,
+                        onPreviewTone = viewModel::previewAlertTone,
+                        onSaveDefaults = viewModel::saveAlertDefaults,
+                    )
                     JarvisRoute.SETTINGS -> SettingsScreen(
                         state = uiState,
                         onBackClick = { viewModel.navigateBack() },
+                        onOpenAlertsScreen = { viewModel.navigateTo(JarvisRoute.ALERTS) },
                         onPermissionRowClick = {
                             if (hasMicPermission()) {
                                 openAppPermissionSettings()
@@ -147,6 +182,7 @@ class MainActivity : ComponentActivity() {
                         onPreviewTtsVoice = viewModel::previewTtsVoice,
                         onSaveCartesiaConfig = viewModel::saveCartesiaConfig,
                         onPreviewCartesiaVoice = viewModel::previewCartesiaVoice,
+                        onVoiceBoostChanged = viewModel::updateVoiceBoost,
                         onWakeSensitivityChanged = viewModel::updateWakeSensitivity,
                         onValidateWakePhrase = viewModel::validateWakePhrase,
                         onSaveWakePhrase = viewModel::saveWakePhrase,
@@ -157,6 +193,7 @@ class MainActivity : ComponentActivity() {
                         onReadDetailsWhenLockedToggled = viewModel::setReadDetailsWhenLocked,
                         onSaveBackendConfig = viewModel::saveBackendConfig,
                         onTestConnectionClick = viewModel::onTestConnectionClick,
+                        onVersionLongPress = viewModel::unlockDevPreview,
                         onDismissNotice = viewModel::onDismissNotice,
                     )
                 }
@@ -241,6 +278,18 @@ class MainActivity : ComponentActivity() {
             } catch (_: ActivityNotFoundException) {
                 viewModel.onVoiceInputSettingsUnavailable()
             }
+        }
+    }
+
+    private fun performReminderVibration() {
+        runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 220), -1))
         }
     }
 }

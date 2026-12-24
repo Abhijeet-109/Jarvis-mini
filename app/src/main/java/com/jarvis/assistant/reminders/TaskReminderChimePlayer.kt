@@ -9,27 +9,46 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
+enum class AlertTone(val label: String) {
+    HARMONIC_BELL("Harmonic Bell"),
+    SOFT_CHIME("Soft Chime"),
+    PULSE_CHORD("Pulse Chord"),
+}
+
 /**
- * Refined, modern 3-note harmonic bell chime synthesized in memory via [AudioTrack].
+ * Refined, modern chimes synthesized in memory via [AudioTrack].
  * Designed to sound calm, executive, and unmistakable — not a harsh classic alarm.
  */
 object TaskReminderChimePlayer {
 
-    suspend fun play(urgent: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun play(
+        urgent: Boolean,
+        tone: AlertTone = AlertTone.HARMONIC_BELL,
+    ) = withContext(Dispatchers.IO) {
         val sampleRate = 24_000
-        val notes = if (urgent) {
-            // Crisp 1.4-second ascending chime (D5 -> F#5 -> A5 -> D6).
-            listOf(587.33 to 180, 739.99 to 180, 880.00 to 240, 1174.66 to 420)
-        } else {
-            // Soft heads-up two-note bell (A4 -> E5).
-            listOf(440.00 to 180, 659.25 to 300)
+        val notes = when (tone) {
+            AlertTone.HARMONIC_BELL -> if (urgent) {
+                listOf(587.33 to 180, 739.99 to 180, 880.00 to 240, 1174.66 to 380)
+            } else {
+                listOf(440.00 to 180, 659.25 to 300)
+            }
+            AlertTone.SOFT_CHIME -> if (urgent) {
+                listOf(523.25 to 220, 659.25 to 240, 783.99 to 360)
+            } else {
+                listOf(523.25 to 200, 659.25 to 260)
+            }
+            AlertTone.PULSE_CHORD -> if (urgent) {
+                listOf(440.00 to 140, 554.37 to 140, 659.25 to 140, 880.00 to 360)
+            } else {
+                listOf(440.00 to 140, 659.25 to 220)
+            }
         }
 
         val chunks = mutableListOf<ShortArray>()
         notes.forEachIndexed { idx, (freq, ms) ->
-            chunks.add(generateBellTone(sampleRate, freq, ms, gain = if (urgent) 0.34 else 0.24))
+            chunks.add(generateBellTone(sampleRate, freq, ms, gain = if (urgent) 0.36 else 0.25))
             if (idx < notes.lastIndex) {
-                chunks.add(ShortArray((sampleRate * 0.055).toInt()))
+                chunks.add(ShortArray((sampleRate * 0.05).toInt()))
             }
         }
         val totalSize = chunks.sumOf { it.size }
@@ -63,9 +82,9 @@ object TaskReminderChimePlayer {
         try {
             track.write(pcm, 0, pcm.size)
             track.play()
-            Thread.sleep((pcm.size * 1000L / sampleRate) + 40L)
+            Thread.sleep((pcm.size * 1000L / sampleRate) + 25L)
         } catch (_: Throwable) {
-            // Non-critical chime; never crash receiver.
+            // Non-critical chime; never crash receiver or ticker.
         } finally {
             runCatching { track.stop() }
             runCatching { track.release() }
@@ -84,8 +103,7 @@ object TaskReminderChimePlayer {
         for (i in 0 until total) {
             val t = i.toDouble() / sampleRate
             val attack = if (i < attackSamples) i.toDouble() / attackSamples else 1.0
-            val decay = exp(-t * 6.2)
-            // Subtle warm overtone for a sleek acoustic bell texture.
+            val decay = exp(-t * 6.0)
             val wave = sin(2.0 * PI * freqHz * t) * 0.78 +
                 sin(2.0 * PI * (freqHz * 2.0) * t) * 0.16 +
                 sin(2.0 * PI * (freqHz * 3.0) * t) * 0.06

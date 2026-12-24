@@ -9,6 +9,7 @@ import com.jarvis.assistant.data.local.BackendConfigStore
 import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.JarvisBackendClient
 import com.jarvis.assistant.di.AppContainer
+import com.jarvis.assistant.reminders.AlertTone
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
@@ -53,6 +54,31 @@ class HomeViewModel(
     ) = coordinator.saveCartesiaConfig(primaryApiKey, backupApiKey, voiceId, modelId)
 
     fun previewCartesiaVoice() = coordinator.previewCartesiaVoice()
+
+    fun updateVoiceBoost(boost: Float) = coordinator.updateVoiceBoost(boost)
+
+    fun unlockDevPreview() = coordinator.unlockDevPreview()
+
+    fun addManualAlert(title: String, dueMillis: Long, snoozeMin: Int, tone: AlertTone, vibrate: Boolean) =
+        coordinator.addManualAlert(title, dueMillis, snoozeMin, tone, vibrate)
+
+    fun updateAlert(
+        id: String,
+        title: String,
+        dueMillis: Long,
+        snoozeMin: Int,
+        tone: AlertTone,
+        vibrate: Boolean,
+        enabled: Boolean,
+    ) = coordinator.updateAlert(id, title, dueMillis, snoozeMin, tone, vibrate, enabled)
+
+    fun toggleAlert(id: String, enabled: Boolean) = coordinator.toggleAlert(id, enabled)
+
+    fun deleteAlert(id: String) = coordinator.deleteAlert(id)
+
+    fun saveAlertDefaults(tone: AlertTone, vibrate: Boolean) = coordinator.saveAlertDefaults(tone, vibrate)
+
+    fun previewAlertTone(tone: AlertTone) = coordinator.previewAlertTone(tone)
 
     fun updateWakeSensitivity(value: Float) = coordinator.updateWakeSensitivity(value)
 

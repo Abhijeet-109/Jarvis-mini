@@ -12,11 +12,15 @@ import com.jarvis.assistant.data.local.CartesiaConfigStore
 import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.reminders.AlertTone
+import com.jarvis.assistant.reminders.CustomReminder
 import com.jarvis.assistant.reminders.CustomReminderEngine
 import com.jarvis.assistant.reminders.ReminderVoiceAction
 import com.jarvis.assistant.reminders.ReminderVoiceCommandParser
 import com.jarvis.assistant.reminders.TaskReminderChimePlayer
 import com.jarvis.assistant.reminders.TaskReminderScheduler
+import com.jarvis.assistant.tools.LocalCommandRouter
+import com.jarvis.assistant.tools.PhoneToolExecutor
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.stt.SpeechToTextEvent
@@ -58,8 +62,10 @@ class VoiceCoordinator(
     private val backendConfigStore: BackendConfigStore? = null,
     private val backendClient: JarvisBackendClient? = null,
     private val cartesiaConfigStore: CartesiaConfigStore? = null,
+    private val phoneToolExecutor: PhoneToolExecutor? = null,
     private val reminderScheduler: TaskReminderScheduler? = null,
     private val customReminderEngine: CustomReminderEngine? = null,
+    private val fallbackTtsEngine: TextToSpeechEngine? = null,
     private val historyRepository: HistoryRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val isDeviceLockedProvider: () -> Boolean = { false },
@@ -113,6 +119,19 @@ class VoiceCoordinator(
     private var followUpTimerJob: Job? = null
     private var followUpDeadlineMs: Long = 0L
     private var transientWarningActive: Boolean = false
+    private var onHapticPulse: (() -> Unit)? = null
+    private var onRequestOverlayPermission: (() -> Unit)? = null
+    private var onVibrateAlert: (() -> Unit)? = null
+
+    fun bindDeviceCallbacks(
+        haptic: () -> Unit,
+        requestOverlay: () -> Unit,
+        vibrate: () -> Unit,
+    ) {
+        onHapticPulse = haptic
+        onRequestOverlayPermission = requestOverlay
+        onVibrateAlert = vibrate
+    }
 
     init {
         ttsEngine?.let { engine ->
@@ -159,6 +178,69 @@ class VoiceCoordinator(
                     _uiState.update { it.copy(history = items) }
                 }
             }
+        }
+        customReminderEngine?.let { engine ->
+            scope.launch {
+                engine.alertsFlow.collect { list ->
+                    _uiState.update {
+                        it.copy(
+                            alerts = list,
+                            activeRemindersCount = engine.activeCount(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun unlockDevPreview() {
+        _uiState.update { it.copy(devPreviewUnlocked = true) }
+    }
+
+    fun updateVoiceBoost(boost: Float) {
+        val clamped = boost.coerceIn(0f, 1f)
+        (ttsEngine as? CartesiaTextToSpeechEngine)?.updateVoiceBoost(clamped)
+        _uiState.update { it.copy(voiceBoost = clamped) }
+    }
+
+    fun addManualAlert(
+        title: String,
+        dueMillis: Long,
+        snoozeMin: Int,
+        tone: AlertTone,
+        vibrate: Boolean,
+    ) {
+        customReminderEngine?.addManualAlert(title, dueMillis, snoozeMin, tone, vibrate)
+    }
+
+    fun updateAlert(
+        id: String,
+        title: String,
+        dueMillis: Long,
+        snoozeMin: Int,
+        tone: AlertTone,
+        vibrate: Boolean,
+        enabled: Boolean,
+    ) {
+        customReminderEngine?.updateAlert(id, title, dueMillis, snoozeMin, tone, vibrate, enabled)
+    }
+
+    fun toggleAlert(id: String, enabled: Boolean) {
+        customReminderEngine?.toggleAlertEnabled(id, enabled)
+    }
+
+    fun deleteAlert(id: String) {
+        customReminderEngine?.deleteAlert(id)
+    }
+
+    fun saveAlertDefaults(tone: AlertTone, vibrate: Boolean) {
+        customReminderEngine?.setDefaults(tone, vibrate)
+        _uiState.update { it.copy(defaultAlertTone = tone, defaultAlertVibrate = vibrate) }
+    }
+
+    fun previewAlertTone(tone: AlertTone) {
+        scope.launch {
+            TaskReminderChimePlayer.play(urgent = true, tone = tone)
         }
     }
 
@@ -259,16 +341,89 @@ class VoiceCoordinator(
         _uiState.update { it.copy(readDetailsWhenLocked = allowed) }
     }
 
-    fun handleCustomReminderFired(title: String, attemptNumber: Int) {
+    fun handleCustomReminderFired(reminder: CustomReminder, attemptNumber: Int) {
         val spoken = if (attemptNumber <= 1) {
-            "Reminder sir, please $title."
+            "Reminder sir, please ${reminder.title}."
         } else {
-            "Second reminder sir, please $title."
+            "Second reminder sir, please ${reminder.title}."
         }
+        val cachedPcm = customReminderEngine?.audioCache?.getCachedPcm(reminder.id, attemptNumber)
         _uiState.update { it.copy(activeRemindersCount = customReminderEngine?.activeCount() ?: 0) }
+        if (reminder.vibrate) {
+            runCatching { onVibrateAlert?.invoke() }
+        }
         scope.launch {
-            TaskReminderChimePlayer.play(urgent = true)
-            speakReminderAlert(spoken, openFollowUp = true)
+            TaskReminderChimePlayer.play(urgent = true, tone = reminder.tone)
+            val chimeEndedMs = System.currentTimeMillis()
+            speakReminderAlertInstant(
+                message = spoken,
+                cachedPcm = cachedPcm,
+                chimeEndedMs = chimeEndedMs,
+                openFollowUp = true,
+            )
+        }
+    }
+
+    private fun speakReminderAlertInstant(
+        message: String,
+        cachedPcm: ByteArray?,
+        chimeEndedMs: Long,
+        openFollowUp: Boolean,
+    ) {
+        stopAllSideEffects()
+        transientWarningActive = true
+        _uiState.update {
+            it.copy(
+                status = AssistantStatus.SPEAKING,
+                lastResponse = message,
+                lastResponseTitle = if (openFollowUp) "Task Check-in" else "Upcoming Reminder",
+            )
+        }
+
+        val finishCallback = {
+            stopSpeakingCadence()
+            scope.launch {
+                delay(postTtsGuardDelayMs)
+                transientWarningActive = false
+                if (openFollowUp && _uiState.value.microphonePermissionGranted) {
+                    pipelineState = VoicePipelineState.SPEAKING
+                    dispatch(VoiceEvent.TtsFinished)
+                } else if (!servicePaused &&
+                    _uiState.value.microphonePermissionGranted &&
+                    wakeModeDesired
+                ) {
+                    pipelineState = VoicePipelineState.IDLE_WAKE_LISTENING
+                    applyPipelineUiState(VoicePipelineState.IDLE_WAKE_LISTENING, VoiceEvent.Cancel)
+                    startWakeWordInternal()
+                }
+            }
+        }
+
+        val cartesia = ttsEngine as? CartesiaTextToSpeechEngine
+        if (cachedPcm != null && cartesia != null) {
+            startSpeakingCadence()
+            cartesia.playCachedPcm(
+                pcmBytes = cachedPcm,
+                onFirstAudioWritten = {
+                    val gap = (System.currentTimeMillis() - chimeEndedMs).coerceAtLeast(0L)
+                    logD("Instant alert chime->speech gap=${gap}ms (cached PCM, 0 network)")
+                    _uiState.update { it.copy(lastChimeToSpeechGapMs = gap) }
+                },
+                onDone = { finishCallback() },
+            )
+            return
+        }
+
+        // No cache available: use offline Android TTS immediately (ZERO network wait!).
+        val immediateFallback = fallbackTtsEngine ?: ttsEngine
+        if (immediateFallback != null && immediateFallback.isReady.value) {
+            val gap = (System.currentTimeMillis() - chimeEndedMs).coerceAtLeast(0L)
+            logD("Instant alert chime->speech gap=${gap}ms (Android TTS fallback)")
+            _uiState.update { it.copy(lastChimeToSpeechGapMs = gap) }
+            startSpeakingCadence()
+            immediateFallback.speak(message) { finishCallback() }
+        } else {
+            transientWarningActive = false
         }
     }
 
@@ -1148,6 +1303,26 @@ class VoiceCoordinator(
     }
 
     private fun sendToBackendInternal(text: String) {
+        // Stage 1: Try strict local phone tools BEFORE calling n8n.
+        val localCmd = LocalCommandRouter.route(text)
+        val executor = phoneToolExecutor
+        if (localCmd != null && executor != null) {
+            val result = executor.execute(localCmd)
+            logD("Local phone tool $localCmd -> ok=${result.succeeded}")
+            runCatching { onHapticPulse?.invoke() }
+            if (result.needsOverlayPermission) {
+                runCatching { onRequestOverlayPermission?.invoke() }
+            }
+            dispatch(
+                VoiceEvent.BackendReply(
+                    reply = result.spokenReply,
+                    title = "Device action",
+                    tag = if (result.succeeded) "local · instant" else "local · blocked",
+                ),
+            )
+            return
+        }
+
         val client = backendClient
         if (client == null || !currentConfig.isConfigured) {
             dispatch(

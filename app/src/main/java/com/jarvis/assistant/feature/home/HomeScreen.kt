@@ -89,6 +89,7 @@ fun HomeScreen(
     state: AssistantState,
     isDebugBuild: Boolean,
     onHistoryClick: () -> Unit,
+    onAlertsClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     onRequestListening: () -> Unit,
     onEnableWakeWord: () -> Unit = onRequestListening,
@@ -130,6 +131,8 @@ fun HomeScreen(
         JarvisTopBar(
             status = state.status,
             onHistoryClick = onHistoryClick,
+            onAlertsClick = onAlertsClick,
+            hasActiveAlerts = state.activeRemindersCount > 0,
             onSettingsClick = onSettingsClick,
             onDismissActive = onDismissActive,
         )
@@ -398,7 +401,7 @@ fun HomeScreen(
                 }
             }
 
-            if (isDebugBuild) {
+            if (isDebugBuild && state.devPreviewUnlocked) {
                 Text(
                     text = if (state.isPreviewMode) {
                         "UI PREVIEW ACTIVE · TAP TO SWITCH STATE"
@@ -415,7 +418,7 @@ fun HomeScreen(
         }
     }
 
-    if (isDebugBuild && showPreviewSheet) {
+    if (isDebugBuild && state.devPreviewUnlocked && showPreviewSheet) {
         ModalBottomSheet(
             onDismissRequest = { showPreviewSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

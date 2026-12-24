@@ -14,8 +14,11 @@ import com.jarvis.assistant.data.local.KeystoreCartesiaConfigStore
 import com.jarvis.assistant.data.local.RoomHistoryRepository
 import com.jarvis.assistant.data.remote.HttpJarvisBackendClient
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.reminders.AlertAudioCache
 import com.jarvis.assistant.reminders.CustomReminderEngine
 import com.jarvis.assistant.reminders.TaskReminderScheduler
+import com.jarvis.assistant.tools.AndroidPhoneToolExecutor
+import com.jarvis.assistant.tools.PhoneToolExecutor
 import com.jarvis.assistant.voice.audio.JarvisChimePlayer
 import com.jarvis.assistant.voice.pipeline.VoiceCoordinator
 import com.jarvis.assistant.voice.stt.AndroidSpeechToTextEngine
@@ -23,6 +26,8 @@ import com.jarvis.assistant.voice.stt.SpeechToTextEngine
 import com.jarvis.assistant.voice.tts.AndroidTextToSpeechEngine
 import com.jarvis.assistant.voice.tts.CartesiaTextToSpeechEngine
 import com.jarvis.assistant.voice.tts.TextToSpeechEngine
+import com.jarvis.assistant.voice.tts.VoiceBoostMath
+import com.jarvis.assistant.voice.tts.VoiceBoostPreferences
 import com.jarvis.assistant.voice.wakeword.SherpaOnnxWakeWordEngine
 import com.jarvis.assistant.voice.wakeword.WakeWordEngine
 import com.jarvis.assistant.voice.wakeword.WakeWordPreferences
@@ -40,14 +45,22 @@ class AppContainer(
     val chimePlayer: JarvisChimePlayer? = context?.let { JarvisChimePlayer() },
     val speechToTextEngine: SpeechToTextEngine? = context?.let { AndroidSpeechToTextEngine(it) },
     val cartesiaConfigStore: CartesiaConfigStore? = context?.let { KeystoreCartesiaConfigStore(it) },
+    val voiceBoostPrefs: VoiceBoostPreferences? = context?.let { VoiceBoostPreferences(it) },
     val androidTtsEngine: TextToSpeechEngine? = context?.let { AndroidTextToSpeechEngine(it) },
     val textToSpeechEngine: TextToSpeechEngine? = if (androidTtsEngine != null && cartesiaConfigStore != null) {
         CartesiaTextToSpeechEngine(
             fallback = androidTtsEngine,
             configStore = cartesiaConfigStore,
+            boostPrefs = voiceBoostPrefs,
         )
     } else {
         androidTtsEngine
+    },
+    val phoneToolExecutor: PhoneToolExecutor? = context?.let { AndroidPhoneToolExecutor(it) },
+    val alertAudioCache: AlertAudioCache? = if (context != null && cartesiaConfigStore != null) {
+        AlertAudioCache(context, cartesiaConfigStore)
+    } else {
+        null
     },
     val backendConfigStore: BackendConfigStore? = context?.let { KeystoreBackendConfigStore(it) },
     val backendClient: JarvisBackendClient? = HttpJarvisBackendClient(),
@@ -63,18 +76,25 @@ class AppContainer(
         runCatching {
             val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
             "v${pi.versionName} (${pi.longVersionCode})"
-        }.getOrDefault("v2.0.0 (2)")
-    } ?: "v2.0.0 (2)"
+        }.getOrDefault("v3.0.0.0 (3)")
+    } ?: "v3.0.0.0 (3)"
 
     val customReminderEngine: CustomReminderEngine? = context?.let { ctx ->
-        CustomReminderEngine(ctx) { reminder, attempt ->
-            voiceCoordinator.handleCustomReminderFired(reminder.title, attempt)
+        CustomReminderEngine(
+            context = ctx,
+            audioCache = alertAudioCache,
+        ) { reminder, attempt ->
+            voiceCoordinator.handleCustomReminderFired(reminder, attempt)
         }
     }
 
     val initialAssistantState: AssistantState = AssistantState(
         appVersionLabel = appVersionLabel,
+        voiceBoost = voiceBoostPrefs?.loadBoost() ?: VoiceBoostMath.DEFAULT_BOOST,
         activeRemindersCount = customReminderEngine?.activeCount() ?: 0,
+        alerts = customReminderEngine?.alertsFlow?.value.orEmpty(),
+        defaultAlertTone = customReminderEngine?.defaultTone ?: com.jarvis.assistant.reminders.AlertTone.HARMONIC_BELL,
+        defaultAlertVibrate = customReminderEngine?.defaultVibrate ?: true,
         sttConfigured = speechToTextEngine?.isAvailable == true,
         sttEngineLabel = speechToTextEngine?.displayName ?: "Not configured",
         ttsEngineLabel = textToSpeechEngine?.displayName ?: "Not configured",
@@ -109,8 +129,10 @@ class AppContainer(
             backendConfigStore = backendConfigStore,
             backendClient = backendClient,
             cartesiaConfigStore = cartesiaConfigStore,
+            phoneToolExecutor = phoneToolExecutor,
             reminderScheduler = null,
             customReminderEngine = customReminderEngine,
+            fallbackTtsEngine = androidTtsEngine,
             historyRepository = historyRepository,
             isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
         )

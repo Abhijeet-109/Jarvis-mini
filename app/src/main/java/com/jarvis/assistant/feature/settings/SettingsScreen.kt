@@ -1,8 +1,11 @@
 package com.jarvis.assistant.feature.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,10 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.data.local.CartesiaConfig
+import com.jarvis.assistant.ui.components.BellIcon
 import com.jarvis.assistant.ui.components.ChevronRightIcon
 import com.jarvis.assistant.ui.components.InlineStatusStrip
 import com.jarvis.assistant.ui.components.JarvisSubTopBar
+import com.jarvis.assistant.ui.components.LinkIcon
+import com.jarvis.assistant.ui.components.MicOutlineIcon
 import com.jarvis.assistant.ui.components.StatusDot
+import com.jarvis.assistant.ui.components.VoiceWaveIcon
 import com.jarvis.assistant.ui.theme.AlabasterBone
 import com.jarvis.assistant.ui.theme.BurnishedAmber
 import com.jarvis.assistant.ui.theme.DimSlate
@@ -67,20 +74,31 @@ import com.jarvis.assistant.ui.theme.ObsidianCanvas
 import com.jarvis.assistant.voice.wakeword.WakePhraseResult
 import com.jarvis.assistant.voice.wakeword.WakePhraseTokenizer
 
+private enum class SettingsSubPage(val title: String) {
+    ROOT("Settings"),
+    VOICE("Voice & Boost"),
+    WAKE("Wake & Listening"),
+    CONNECTION("Connection"),
+}
+
 /**
- * Grouped hairline Settings screen with real Phase 3 voice engine state
- * and encrypted Phase 5 n8n backend configuration.
+ * Polished Acoustic Obsidian Settings with live status header, icon rows,
+ * sub-screens (Voice, Wake, Alerts shortcut, Connection), Voice boost slider,
+ * and hidden long-press version toggle for DEV PREVIEW STATES.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     state: AssistantState,
     onBackClick: () -> Unit,
+    onOpenAlertsScreen: () -> Unit = {},
     onPermissionRowClick: () -> Unit,
     onSttRowClick: () -> Unit,
     onSelectTtsVoice: (String) -> Unit,
     onPreviewTtsVoice: (String) -> Unit,
     onSaveCartesiaConfig: (primaryKey: String?, backupKey: String?, voiceId: String, modelId: String) -> Unit = { _, _, _, _ -> },
     onPreviewCartesiaVoice: () -> Unit = {},
+    onVoiceBoostChanged: (Float) -> Unit = {},
     onWakeSensitivityChanged: (Float) -> Unit,
     onValidateWakePhrase: (String) -> WakePhraseResult = {
         WakePhraseResult(it, listOf(WakePhraseTokenizer.DEFAULT_ENCODED_SPEC))
@@ -95,15 +113,21 @@ fun SettingsScreen(
     onReadDetailsWhenLockedToggled: (Boolean) -> Unit,
     onSaveBackendConfig: (endpointUrl: String, headerName: String, authToken: String?) -> Unit,
     onTestConnectionClick: () -> Unit,
+    onVersionLongPress: () -> Unit = {},
     onDismissNotice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var subPage by remember { mutableStateOf(SettingsSubPage.ROOT) }
     var showEndpointDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
     var showTtsVoiceDialog by remember { mutableStateOf(false) }
     var showRealmeGuideDialog by remember { mutableStateOf(false) }
     var showWakePhraseDialog by remember { mutableStateOf(false) }
     var showCartesiaDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = subPage != SettingsSubPage.ROOT) {
+        subPage = SettingsSubPage.ROOT
+    }
 
     Column(
         modifier = modifier
@@ -121,8 +145,10 @@ fun SettingsScreen(
         }
 
         JarvisSubTopBar(
-            title = "Settings",
-            onBackClick = onBackClick,
+            title = subPage.title,
+            onBackClick = {
+                if (subPage != SettingsSubPage.ROOT) subPage = SettingsSubPage.ROOT else onBackClick()
+            },
         )
 
         Column(
@@ -131,345 +157,352 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            SectionEyebrow("LISTENING & BATTERY")
-            SettingsGroup {
-                val serviceSubtitle = when {
-                    state.backgroundServiceRunning && state.backgroundServicePaused -> "Paused · tap Resume in notification"
-                    state.backgroundServiceRunning -> "Running in background (foreground service)"
-                    state.alwaysListeningEnabled -> "Enabled · starts when app opens"
-                    else -> "Listen for \"Jarvis\" with screen off"
-                }
-                SettingRow(
-                    title = "Always-listening mode",
-                    subtitle = serviceSubtitle,
-                    trailing = {
-                        Switch(
-                            checked = state.alwaysListeningEnabled,
-                            onCheckedChange = onAlwaysListeningToggled,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = ObsidianCanvas,
-                                checkedTrackColor = BurnishedAmber,
-                                uncheckedThumbColor = MutedAsh,
-                                uncheckedTrackColor = ObsidianCanvas,
-                                uncheckedBorderColor = HairlineRule,
-                            ),
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Wake phrase",
-                    subtitle = "Tap to choose a preset, custom phrase, or test",
-                    onClick = {
-                        onClearWakePhraseTest()
-                        showWakePhraseDialog = true
-                    },
-                    trailing = {
-                        ValueChevron(
-                            text = state.wakePhrase,
-                            isConfigured = state.wakeWordReady,
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Battery optimization",
-                    subtitle = "Allow Unrestricted background usage",
-                    onClick = onBatteryOptimizationClick,
-                    trailing = {
-                        ValueChevron(
-                            text = "Open",
-                            isConfigured = false,
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Realme auto-launch guide",
-                    subtitle = "Keep Jarvis alive on Realme UI / ColorOS",
-                    onClick = { showRealmeGuideDialog = true },
-                    trailing = {
-                        ValueChevron(
-                            text = "Steps",
-                            isConfigured = false,
-                        )
-                    },
-                )
-            }
+            when (subPage) {
+                SettingsSubPage.ROOT -> {
+                    // Live 3-pill status header (Listening, Backend, Voice)
+                    StatusHeaderCard(state = state)
 
-            Spacer(modifier = Modifier.height(18.dp))
-            SectionEyebrow("WAKE WORD")
-            SettingsGroup {
-                SettingRow(
-                    title = "Wake word engine",
-                    subtitle = "Keyword: \"Jarvis\" (covers \"Wake up Jarvis\")",
-                    trailing = {
-                        Text(
-                            text = state.wakeWordLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (state.wakeWordReady) MutedSage else DimSlate,
+                    Spacer(modifier = Modifier.height(18.dp))
+                    SectionEyebrow("CORE CONTROLS")
+                    SettingsGroup {
+                        SettingIconRow(
+                            icon = { VoiceWaveIcon(tint = BurnishedAmber, size = 18.dp) },
+                            title = "Voice & Boost",
+                            subtitle = "${state.ttsEngineLabel} · Boost ${(state.voiceBoost * 100).toInt()}%",
+                            onClick = { subPage = SettingsSubPage.VOICE },
                         )
-                    },
-                )
-                GroupDivider()
-                var sensitivityDraft by remember(state.wakeSensitivity) {
-                    mutableStateOf(state.wakeSensitivity)
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Wake sensitivity",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AlabasterBone,
+                        GroupDivider()
+                        SettingIconRow(
+                            icon = { MicOutlineIcon(tint = BurnishedAmber, size = 18.dp) },
+                            title = "Wake & Listening",
+                            subtitle = if (state.alwaysListeningEnabled) "Always-listening · \"${state.wakePhrase}\"" else "Tap to configure wake word",
+                            onClick = { subPage = SettingsSubPage.WAKE },
                         )
-                        val percent = (sensitivityDraft * 100).toInt()
-                        Text(
-                            text = "$percent%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = BurnishedAmber,
+                        GroupDivider()
+                        SettingIconRow(
+                            icon = { BellIcon(tint = BurnishedAmber, size = 18.dp) },
+                            title = "Alerts",
+                            subtitle = "${state.activeRemindersCount} active · ${state.defaultAlertTone.label}",
+                            onClick = onOpenAlertsScreen,
+                        )
+                        GroupDivider()
+                        SettingIconRow(
+                            icon = { LinkIcon(tint = BurnishedAmber, size = 18.dp) },
+                            title = "Connection",
+                            subtitle = state.backendStatusLabel,
+                            onClick = { subPage = SettingsSubPage.CONNECTION },
                         )
                     }
-                    Slider(
-                        value = sensitivityDraft,
-                        onValueChange = { sensitivityDraft = it },
-                        onValueChangeFinished = { onWakeSensitivityChanged(sensitivityDraft) },
-                        colors = SliderDefaults.colors(
-                            thumbColor = BurnishedAmber,
-                            activeTrackColor = BurnishedAmber,
-                            inactiveTrackColor = HairlineRule,
-                        ),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "Strict (fewer false triggers)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = DimSlate,
-                        )
-                        Text(
-                            text = "Sensitive",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = DimSlate,
-                        )
-                    }
-                }
-            }
 
-            Spacer(modifier = Modifier.height(18.dp))
-            SectionEyebrow("VOICE & PRIVACY")
-            SettingsGroup {
-                SettingRow(
-                    title = "Microphone permission",
-                    onClick = onPermissionRowClick,
-                    trailing = {
-                        ValueChevron(
-                            text = if (state.microphonePermissionGranted) "Allowed" else "Not allowed",
-                            isConfigured = state.microphonePermissionGranted,
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Speech recognition (STT)",
-                    subtitle = "Tap to open Android voice input settings",
-                    onClick = onSttRowClick,
-                    trailing = {
-                        ValueChevron(
-                            text = state.sttEngineLabel,
-                            isConfigured = state.sttConfigured,
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Voice output (TTS)",
-                    subtitle = "Tap to choose and preview an English voice",
-                    onClick = { showTtsVoiceDialog = true },
-                    trailing = {
-                        ValueChevron(
-                            text = state.ttsEngineLabel,
-                            isConfigured = state.ttsConfigured,
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Read details when locked",
-                    subtitle = "Off by default: skips reading tasks or finance details while locked",
-                    trailing = {
-                        Switch(
-                            checked = state.readDetailsWhenLocked,
-                            onCheckedChange = onReadDetailsWhenLockedToggled,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = ObsidianCanvas,
-                                checkedTrackColor = BurnishedAmber,
-                                uncheckedThumbColor = MutedAsh,
-                                uncheckedTrackColor = ObsidianCanvas,
-                                uncheckedBorderColor = HairlineRule,
-                            ),
-                        )
-                    },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-            SectionEyebrow("CARTESIA VOICE (NATURAL TTS)")
-            SettingsGroup {
-                val activePreset = CartesiaConfig.PRESETS
-                    .firstOrNull { it.voiceId.equals(state.cartesiaVoiceId, ignoreCase = true) }
-                    ?.name ?: "Custom"
-                SettingRow(
-                    title = "Butler voice & failover keys",
-                    subtitle = "$activePreset (${state.cartesiaModelId}) · ${state.cartesiaActiveSource}",
-                    onClick = { showCartesiaDialog = true },
-                    trailing = {
-                        ValueChevron(
-                            text = when {
-                                state.cartesiaPrimaryKeySet && state.cartesiaBackupKeySet -> "2 keys"
-                                state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet -> "1 key"
-                                else -> "Fallback"
-                            },
-                            isConfigured = state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet,
-                        )
-                    },
-                )
-                GroupDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = state.cartesiaPreviewStatus
-                            ?: "Primary → Backup key → Android offline fallback",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedAsh,
-                        modifier = Modifier.weight(1f).padding(end = 10.dp),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, HairlineRule, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onPreviewCartesiaVoice)
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = "Preview",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = BurnishedAmber,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-            SectionEyebrow("BACKEND CONNECTION (N8N)")
-            SettingsGroup {
-                SettingRow(
-                    title = "Endpoint URL",
-                    subtitle = state.backendEndpointUrl,
-                    onClick = { showEndpointDialog = true },
-                    trailing = {
-                        ValueChevron(
-                            text = if (state.backendEndpointUrl.startsWith("https://")) "HTTPS" else "Invalid",
-                            isConfigured = state.backendEndpointUrl.startsWith("https://"),
-                        )
-                    },
-                )
-                GroupDivider()
-                SettingRow(
-                    title = "Authentication",
-                    subtitle = "Header ${state.backendHeaderName} · encrypted via Android Keystore",
-                    onClick = { showAuthDialog = true },
-                    trailing = {
-                        ValueChevron(
-                            text = if (state.backendTokenSet) "Token set" else "Token unset",
-                            isConfigured = state.backendTokenSet,
-                        )
-                    },
-                )
-                GroupDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        val dotColor = when {
-                            state.backendStatusLabel.startsWith("Connected") -> MutedSage
-                            state.backendOffline || state.backendStatusLabel.startsWith("Auth failed") -> MutedSignalRed
-                            else -> DimSlate
+                    Spacer(modifier = Modifier.height(18.dp))
+                    SectionEyebrow("APP INFO")
+                    SettingsGroup {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = onVersionLongPress,
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("J.A.R.V.I.S Version", style = MaterialTheme.typography.bodyMedium, color = AlabasterBone)
+                                val gapNote = state.lastChimeToSpeechGapMs?.let { " · Alert gap ${it} ms" }.orEmpty()
+                                Text(
+                                    text = "Alerts active: ${state.activeRemindersCount}$gapNote",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DimSlate,
+                                )
+                            }
+                            Text(
+                                text = state.appVersionLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = BurnishedAmber,
+                            )
                         }
-                        StatusDot(
-                            color = dotColor,
-                            filled = state.backendStatusLabel.startsWith("Connected") || state.backendOffline,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Status: ${state.backendStatusLabel}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MutedAsh,
-                        )
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, if (state.backendTesting) BurnishedAmber else HairlineRule, RoundedCornerShape(8.dp))
-                            .clickable(enabled = !state.backendTesting, onClick = onTestConnectionClick)
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    ) {
+                    if (state.devPreviewUnlocked) {
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (state.backendTesting) "..." else "Test",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AlabasterBone,
+                            text = "Developer preview unlocked on Home screen.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BurnishedAmber,
+                            modifier = Modifier.padding(start = 4.dp),
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(18.dp))
-            SectionEyebrow("APP INFO")
-            SettingsGroup {
-                SettingRow(
-                    title = "J.A.R.V.I.S Version",
-                    subtitle = "Custom reminder alerts active: ${state.activeRemindersCount}",
-                    trailing = {
-                        Text(
-                            text = state.appVersionLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = BurnishedAmber,
+                SettingsSubPage.VOICE -> {
+                    SectionEyebrow("NATURAL VOICE (CARTESIA)")
+                    SettingsGroup {
+                        val activePreset = CartesiaConfig.PRESETS
+                            .firstOrNull { it.voiceId.equals(state.cartesiaVoiceId, ignoreCase = true) }
+                            ?.name ?: "Custom"
+                        SettingRow(
+                            title = "Butler voice & failover keys",
+                            subtitle = "$activePreset (${state.cartesiaModelId}) · ${state.cartesiaActiveSource}",
+                            onClick = { showCartesiaDialog = true },
+                            trailing = {
+                                ValueChevron(
+                                    text = when {
+                                        state.cartesiaPrimaryKeySet && state.cartesiaBackupKeySet -> "2 keys"
+                                        state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet -> "1 key"
+                                        else -> "Fallback"
+                                    },
+                                    isConfigured = state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet,
+                                )
+                            },
                         )
-                    },
-                )
-            }
+                        GroupDivider()
+                        var boostDraft by remember(state.voiceBoost) { mutableStateOf(state.voiceBoost) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Voice boost", style = MaterialTheme.typography.bodyMedium, color = AlabasterBone)
+                                Text("${(boostDraft * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = BurnishedAmber)
+                            }
+                            Slider(
+                                value = boostDraft,
+                                onValueChange = { boostDraft = it },
+                                onValueChangeFinished = { onVoiceBoostChanged(boostDraft) },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = BurnishedAmber,
+                                    activeTrackColor = BurnishedAmber,
+                                    inactiveTrackColor = HairlineRule,
+                                ),
+                            )
+                            Text(
+                                text = "Applies Cartesia gain (up to 1.5x) + mild LoudnessEnhancer without changing pitch or system volume.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DimSlate,
+                            )
+                        }
+                        GroupDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = state.cartesiaPreviewStatus ?: "Primary → Backup key → Android offline fallback",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedAsh,
+                                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(1.dp, HairlineRule, RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onPreviewCartesiaVoice)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text("Preview", style = MaterialTheme.typography.bodySmall, color = BurnishedAmber)
+                            }
+                        }
+                    }
 
-            Spacer(modifier = Modifier.height(18.dp))
-            Text(
-                text = "Your API key is encrypted on-device with Android Keystore and never committed to source control. Commands are sent over HTTPS only when you submit text or finish speaking.",
-                style = MaterialTheme.typography.bodySmall,
-                color = DimSlate,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
+                    SectionEyebrow("OFFLINE FALLBACK & PRIVACY")
+                    SettingsGroup {
+                        SettingRow(
+                            title = "Android TTS fallback",
+                            subtitle = "Choose and preview offline English voice",
+                            onClick = { showTtsVoiceDialog = true },
+                            trailing = { ValueChevron(text = "Voices", isConfigured = state.ttsConfigured) },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Read details when locked",
+                            subtitle = "Off by default: skips reading tasks or finance details while locked",
+                            trailing = {
+                                Switch(
+                                    checked = state.readDetailsWhenLocked,
+                                    onCheckedChange = onReadDetailsWhenLockedToggled,
+                                    colors = amberSwitchColors(),
+                                )
+                            },
+                        )
+                    }
+                }
+
+                SettingsSubPage.WAKE -> {
+                    SectionEyebrow("ALWAYS-LISTENING & PHRASES")
+                    SettingsGroup {
+                        val serviceSubtitle = when {
+                            state.backgroundServiceRunning && state.backgroundServicePaused -> "Paused · tap Resume in notification"
+                            state.backgroundServiceRunning -> "Running in background"
+                            state.alwaysListeningEnabled -> "Enabled · starts when app opens"
+                            else -> "Listen for \"Jarvis\" with screen off"
+                        }
+                        SettingRow(
+                            title = "Always-listening mode",
+                            subtitle = serviceSubtitle,
+                            trailing = {
+                                Switch(
+                                    checked = state.alwaysListeningEnabled,
+                                    onCheckedChange = onAlwaysListeningToggled,
+                                    colors = amberSwitchColors(),
+                                )
+                            },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Wake phrase",
+                            subtitle = "Presets, custom phrase, or live test",
+                            onClick = {
+                                onClearWakePhraseTest()
+                                showWakePhraseDialog = true
+                            },
+                            trailing = { ValueChevron(text = state.wakePhrase, isConfigured = state.wakeWordReady) },
+                        )
+                        GroupDivider()
+                        var sensitivityDraft by remember(state.wakeSensitivity) { mutableStateOf(state.wakeSensitivity) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Wake sensitivity", style = MaterialTheme.typography.bodyMedium, color = AlabasterBone)
+                                Text("${(sensitivityDraft * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = BurnishedAmber)
+                            }
+                            Slider(
+                                value = sensitivityDraft,
+                                onValueChange = { sensitivityDraft = it },
+                                onValueChangeFinished = { onWakeSensitivityChanged(sensitivityDraft) },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = BurnishedAmber,
+                                    activeTrackColor = BurnishedAmber,
+                                    inactiveTrackColor = HairlineRule,
+                                ),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    SectionEyebrow("PERMISSIONS & BATTERY")
+                    SettingsGroup {
+                        SettingRow(
+                            title = "Microphone permission",
+                            onClick = onPermissionRowClick,
+                            trailing = {
+                                ValueChevron(
+                                    text = if (state.microphonePermissionGranted) "Allowed" else "Not allowed",
+                                    isConfigured = state.microphonePermissionGranted,
+                                )
+                            },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Speech recognition (STT)",
+                            subtitle = "Tap to open Android voice input settings",
+                            onClick = onSttRowClick,
+                            trailing = { ValueChevron(text = state.sttEngineLabel, isConfigured = state.sttConfigured) },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Battery optimization",
+                            subtitle = "Allow Unrestricted background usage",
+                            onClick = onBatteryOptimizationClick,
+                            trailing = { ValueChevron(text = "Open", isConfigured = false) },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Realme auto-launch guide",
+                            subtitle = "Keep J.A.R.V.I.S alive on Realme UI",
+                            onClick = { showRealmeGuideDialog = true },
+                            trailing = { ValueChevron(text = "Steps", isConfigured = false) },
+                        )
+                    }
+                }
+
+                SettingsSubPage.CONNECTION -> {
+                    SectionEyebrow("BACKEND CONNECTION (N8N)")
+                    SettingsGroup {
+                        SettingRow(
+                            title = "Endpoint URL",
+                            subtitle = state.backendEndpointUrl,
+                            onClick = { showEndpointDialog = true },
+                            trailing = {
+                                ValueChevron(
+                                    text = if (state.backendEndpointUrl.startsWith("https://")) "HTTPS" else "Invalid",
+                                    isConfigured = state.backendEndpointUrl.startsWith("https://"),
+                                )
+                            },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Authentication",
+                            subtitle = "Header ${state.backendHeaderName} · encrypted via Keystore",
+                            onClick = { showAuthDialog = true },
+                            trailing = {
+                                ValueChevron(
+                                    text = if (state.backendTokenSet) "Token set" else "Token unset",
+                                    isConfigured = state.backendTokenSet,
+                                )
+                            },
+                        )
+                        GroupDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                val dotColor = when {
+                                    state.backendStatusLabel.startsWith("Connected") -> MutedSage
+                                    state.backendOffline || state.backendStatusLabel.startsWith("Auth failed") -> MutedSignalRed
+                                    else -> DimSlate
+                                }
+                                StatusDot(color = dotColor, filled = state.backendStatusLabel.startsWith("Connected") || state.backendOffline)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Status: ${state.backendStatusLabel}", style = MaterialTheme.typography.bodySmall, color = MutedAsh)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(1.dp, if (state.backendTesting) BurnishedAmber else HairlineRule, RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !state.backendTesting, onClick = onTestConnectionClick)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text(if (state.backendTesting) "..." else "Test", style = MaterialTheme.typography.bodySmall, color = AlabasterBone)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "API keys are encrypted on-device with Android Keystore and never committed to source control.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DimSlate,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
+    // Dialogs
     if (showEndpointDialog) {
         var urlDraft by remember { mutableStateOf(state.backendEndpointUrl) }
         var headerDraft by remember { mutableStateOf(state.backendHeaderName) }
@@ -480,35 +513,16 @@ fun SettingsScreen(
             title = { Text("Backend Endpoint", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = urlDraft,
-                        onValueChange = { urlDraft = it },
-                        label = { Text("HTTPS Webhook URL") },
-                        singleLine = true,
-                        colors = darkFieldColors(),
-                    )
-                    OutlinedTextField(
-                        value = headerDraft,
-                        onValueChange = { headerDraft = it },
-                        label = { Text("Auth Header Name") },
-                        singleLine = true,
-                        colors = darkFieldColors(),
-                    )
+                    OutlinedTextField(value = urlDraft, onValueChange = { urlDraft = it }, label = { Text("HTTPS Webhook URL") }, singleLine = true, colors = darkFieldColors())
+                    OutlinedTextField(value = headerDraft, onValueChange = { headerDraft = it }, label = { Text("Auth Header Name") }, singleLine = true, colors = darkFieldColors())
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onSaveBackendConfig(urlDraft, headerDraft, null)
-                    showEndpointDialog = false
-                }) {
+                TextButton(onClick = { onSaveBackendConfig(urlDraft, headerDraft, null); showEndpointDialog = false }) {
                     Text("Save", color = BurnishedAmber)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showEndpointDialog = false }) {
-                    Text("Cancel", color = MutedAsh)
-                }
-            },
+            dismissButton = { TextButton(onClick = { showEndpointDialog = false }) { Text("Cancel", color = MutedAsh) } },
         )
     }
 
@@ -521,34 +535,16 @@ fun SettingsScreen(
             title = { Text("Jarvis API Key", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Paste the value from your n8n credential \"Jarvis Mobile Auth\" (header ${state.backendHeaderName}). Encrypted with Android Keystore.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedAsh,
-                    )
-                    OutlinedTextField(
-                        value = tokenDraft,
-                        onValueChange = { tokenDraft = it },
-                        label = { Text("Header Value") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        colors = darkFieldColors(),
-                    )
+                    Text("Paste value from \"Jarvis Mobile Auth\" (header ${state.backendHeaderName}).", style = MaterialTheme.typography.bodySmall, color = MutedAsh)
+                    OutlinedTextField(value = tokenDraft, onValueChange = { tokenDraft = it }, label = { Text("Header Value") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = darkFieldColors())
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onSaveBackendConfig(state.backendEndpointUrl, state.backendHeaderName, tokenDraft)
-                    showAuthDialog = false
-                }) {
+                TextButton(onClick = { onSaveBackendConfig(state.backendEndpointUrl, state.backendHeaderName, tokenDraft); showAuthDialog = false }) {
                     Text("Save", color = BurnishedAmber)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showAuthDialog = false }) {
-                    Text("Cancel", color = MutedAsh)
-                }
-            },
+            dismissButton = { TextButton(onClick = { showAuthDialog = false }) { Text("Cancel", color = MutedAsh) } },
         )
     }
 
@@ -564,87 +560,34 @@ fun SettingsScreen(
             title = { Text("Cartesia Natural Voice", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Keys are encrypted on-device with Android Keystore. Leave a key blank to keep the saved one.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedAsh,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CartesiaConfig.PRESETS.forEach { preset ->
                             val selected = voiceIdDraft.equals(preset.voiceId, ignoreCase = true)
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(if (selected) BurnishedAmber.copy(alpha = 0.16f) else ObsidianCanvas)
-                                    .border(
-                                        1.dp,
-                                        if (selected) BurnishedAmber else HairlineRule,
-                                        RoundedCornerShape(999.dp),
-                                    )
+                                    .border(1.dp, if (selected) BurnishedAmber else HairlineRule, RoundedCornerShape(999.dp))
                                     .clickable { voiceIdDraft = preset.voiceId }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
-                                Text(
-                                    text = preset.name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) AlabasterBone else MutedAsh,
-                                )
+                                Text(preset.name, style = MaterialTheme.typography.labelSmall, color = if (selected) AlabasterBone else MutedAsh)
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = primaryDraft,
-                        onValueChange = { primaryDraft = it },
-                        label = { Text(if (state.cartesiaPrimaryKeySet) "Primary API Key (saved)" else "Primary API Key") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        colors = darkFieldColors(),
-                    )
-                    OutlinedTextField(
-                        value = backupDraft,
-                        onValueChange = { backupDraft = it },
-                        label = { Text(if (state.cartesiaBackupKeySet) "Backup API Key (saved)" else "Backup API Key (2nd acct)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        colors = darkFieldColors(),
-                    )
-                    OutlinedTextField(
-                        value = voiceIdDraft,
-                        onValueChange = { voiceIdDraft = it },
-                        label = { Text("Voice ID (Benedict default)") },
-                        singleLine = true,
-                        colors = darkFieldColors(),
-                    )
-                    OutlinedTextField(
-                        value = modelIdDraft,
-                        onValueChange = { modelIdDraft = it },
-                        label = { Text("Model ID") },
-                        singleLine = true,
-                        colors = darkFieldColors(),
-                    )
+                    OutlinedTextField(value = primaryDraft, onValueChange = { primaryDraft = it }, label = { Text(if (state.cartesiaPrimaryKeySet) "Primary API Key (saved)" else "Primary API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = darkFieldColors())
+                    OutlinedTextField(value = backupDraft, onValueChange = { backupDraft = it }, label = { Text(if (state.cartesiaBackupKeySet) "Backup API Key (saved)" else "Backup API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = darkFieldColors())
+                    OutlinedTextField(value = voiceIdDraft, onValueChange = { voiceIdDraft = it }, label = { Text("Voice ID (Benedict default)") }, singleLine = true, colors = darkFieldColors())
+                    OutlinedTextField(value = modelIdDraft, onValueChange = { modelIdDraft = it }, label = { Text("Model ID") }, singleLine = true, colors = darkFieldColors())
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onSaveCartesiaConfig(
-                        primaryDraft.takeIf { it.isNotBlank() },
-                        backupDraft.takeIf { it.isNotBlank() },
-                        voiceIdDraft,
-                        modelIdDraft,
-                    )
+                    onSaveCartesiaConfig(primaryDraft.takeIf { it.isNotBlank() }, backupDraft.takeIf { it.isNotBlank() }, voiceIdDraft, modelIdDraft)
                     showCartesiaDialog = false
-                }) {
-                    Text("Save", color = BurnishedAmber)
-                }
+                }) { Text("Save", color = BurnishedAmber) }
             },
-            dismissButton = {
-                TextButton(onClick = { showCartesiaDialog = false }) {
-                    Text("Cancel", color = MutedAsh)
-                }
-            },
+            dismissButton = { TextButton(onClick = { showCartesiaDialog = false }) { Text("Cancel", color = MutedAsh) } },
         )
     }
 
@@ -652,125 +595,52 @@ fun SettingsScreen(
         var phraseDraft by remember { mutableStateOf(state.wakePhrase) }
         val validation = remember(phraseDraft) { onValidateWakePhrase(phraseDraft) }
         AlertDialog(
-            onDismissRequest = {
-                onClearWakePhraseTest()
-                showWakePhraseDialog = false
-            },
+            onDismissRequest = { onClearWakePhraseTest(); showWakePhraseDialog = false },
             containerColor = GraphiteElevated,
             titleContentColor = AlabasterBone,
             title = { Text("Wake Phrase", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         WakePhraseTokenizer.PRESET_PHRASES.forEach { preset ->
                             val selected = phraseDraft.trim().equals(preset, ignoreCase = true)
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(if (selected) BurnishedAmber.copy(alpha = 0.16f) else ObsidianCanvas)
-                                    .border(
-                                        1.dp,
-                                        if (selected) BurnishedAmber else HairlineRule,
-                                        RoundedCornerShape(999.dp),
-                                    )
-                                    .clickable {
-                                        phraseDraft = preset
-                                        onClearWakePhraseTest()
-                                    }
+                                    .border(1.dp, if (selected) BurnishedAmber else HairlineRule, RoundedCornerShape(999.dp))
+                                    .clickable { phraseDraft = preset; onClearWakePhraseTest() }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
-                                Text(
-                                    text = preset,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) AlabasterBone else MutedAsh,
-                                    maxLines = 1,
-                                )
+                                Text(preset, style = MaterialTheme.typography.labelSmall, color = if (selected) AlabasterBone else MutedAsh, maxLines = 1)
                             }
                         }
                     }
-
-                    OutlinedTextField(
-                        value = phraseDraft,
-                        onValueChange = {
-                            phraseDraft = it
-                            if (state.wakePhraseTestStatus != null) onClearWakePhraseTest()
-                        },
-                        label = { Text("Custom phrase (English)") },
-                        singleLine = true,
-                        isError = !validation.isValid,
-                        colors = darkFieldColors(),
-                    )
-
+                    OutlinedTextField(value = phraseDraft, onValueChange = { phraseDraft = it; if (state.wakePhraseTestStatus != null) onClearWakePhraseTest() }, label = { Text("Custom phrase (English)") }, singleLine = true, isError = !validation.isValid, colors = darkFieldColors())
                     if (!validation.isValid && validation.error != null) {
-                        Text(
-                            text = validation.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MutedSignalRed,
-                        )
+                        Text(validation.error, style = MaterialTheme.typography.bodySmall, color = MutedSignalRed)
                     } else if (state.wakePhraseTestStatus != null) {
-                        Text(
-                            text = state.wakePhraseTestStatus,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (state.wakePhraseTestStatus.startsWith("Detected")) {
-                                MutedSage
-                            } else if (state.wakePhraseTesting) {
-                                BurnishedAmber
-                            } else {
-                                MutedAsh
-                            },
-                        )
+                        Text(state.wakePhraseTestStatus, style = MaterialTheme.typography.bodySmall, color = if (state.wakePhraseTestStatus.startsWith("Detected")) MutedSage else if (state.wakePhraseTesting) BurnishedAmber else MutedAsh)
                     }
-
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .border(
-                                1.dp,
-                                if (state.wakePhraseTesting) BurnishedAmber else HairlineRule,
-                                RoundedCornerShape(10.dp),
-                            )
-                            .clickable(enabled = validation.isValid && !state.wakePhraseTesting) {
-                                onTestWakePhrase(phraseDraft)
-                            }
+                            .border(1.dp, if (state.wakePhraseTesting) BurnishedAmber else HairlineRule, RoundedCornerShape(10.dp))
+                            .clickable(enabled = validation.isValid && !state.wakePhraseTesting) { onTestWakePhrase(phraseDraft) }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = if (state.wakePhraseTesting) "Listening (6s)..." else "Test phrase",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (validation.isValid) BurnishedAmber else DimSlate,
-                        )
+                        Text(if (state.wakePhraseTesting) "Listening (6s)..." else "Test phrase", style = MaterialTheme.typography.labelLarge, color = if (validation.isValid) BurnishedAmber else DimSlate)
                     }
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = validation.isValid,
-                    onClick = {
-                        val saved = onSaveWakePhrase(phraseDraft)
-                        if (saved.isValid) {
-                            onClearWakePhraseTest()
-                            showWakePhraseDialog = false
-                        }
-                    },
-                ) {
+                TextButton(enabled = validation.isValid, onClick = { if (onSaveWakePhrase(phraseDraft).isValid) { onClearWakePhraseTest(); showWakePhraseDialog = false } }) {
                     Text("Save", color = if (validation.isValid) BurnishedAmber else DimSlate)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    onClearWakePhraseTest()
-                    showWakePhraseDialog = false
-                }) {
-                    Text("Cancel", color = MutedAsh)
-                }
-            },
+            dismissButton = { TextButton(onClick = { onClearWakePhraseTest(); showWakePhraseDialog = false }) { Text("Cancel", color = MutedAsh) } },
         )
     }
 
@@ -782,70 +652,31 @@ fun SettingsScreen(
             title = { Text("Realme UI Background Setup", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "1. Open Phone Settings → Apps → App management → Jarvis → Battery usage.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AlabasterBone,
-                    )
-                    Text(
-                        text = "2. Enable \"Allow background activity\" and \"Allow auto-launch\" (if shown).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AlabasterBone,
-                    )
-                    Text(
-                        text = "3. In Phone Settings → Battery → More settings → App quick freeze, turn OFF freeze for Jarvis.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AlabasterBone,
-                    )
-                    Text(
-                        text = "4. Optional: open Recents, tap the menu on Jarvis, and choose \"Lock\".",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedAsh,
-                    )
+                    Text("1. Phone Settings → Apps → App management → J.A.R.V.I.S → Battery usage.", style = MaterialTheme.typography.bodySmall, color = AlabasterBone)
+                    Text("2. Enable \"Allow background activity\" and \"Allow auto-launch\".", style = MaterialTheme.typography.bodySmall, color = AlabasterBone)
+                    Text("3. Battery → More settings → App quick freeze → turn OFF for J.A.R.V.I.S.", style = MaterialTheme.typography.bodySmall, color = AlabasterBone)
+                    Text("4. Recents → tap menu on J.A.R.V.I.S → Lock.", style = MaterialTheme.typography.bodySmall, color = MutedAsh)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRealmeGuideDialog = false
-                    onBatteryOptimizationClick()
-                }) {
-                    Text("Open Battery", color = BurnishedAmber)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRealmeGuideDialog = false }) {
-                    Text("Done", color = MutedAsh)
-                }
-            },
+            confirmButton = { TextButton(onClick = { showRealmeGuideDialog = false; onBatteryOptimizationClick() }) { Text("Open Battery", color = BurnishedAmber) } },
+            dismissButton = { TextButton(onClick = { showRealmeGuideDialog = false }) { Text("Done", color = MutedAsh) } },
         )
     }
 
     if (showTtsVoiceDialog) {
         var pendingVoiceId by remember(state.availableTtsVoices) {
-            mutableStateOf(
-                state.availableTtsVoices.firstOrNull { it.isSelected }?.id
-                    ?: state.availableTtsVoices.firstOrNull()?.id,
-            )
+            mutableStateOf(state.availableTtsVoices.firstOrNull { it.isSelected }?.id ?: state.availableTtsVoices.firstOrNull()?.id)
         }
         AlertDialog(
             onDismissRequest = { showTtsVoiceDialog = false },
             containerColor = GraphiteElevated,
             titleContentColor = AlabasterBone,
-            title = { Text("Voice Output", style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Offline Fallback Voice", style = MaterialTheme.typography.titleLarge) },
             text = {
                 if (state.availableTtsVoices.isEmpty()) {
-                    Text(
-                        text = "No installed English TTS voices were reported by this device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedAsh,
-                    )
+                    Text("No installed English TTS voices reported.", style = MaterialTheme.typography.bodySmall, color = MutedAsh)
                 } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.availableTtsVoices, key = { it.id }) { voice ->
                             val isChosen = voice.id == pendingVoiceId
                             Row(
@@ -853,76 +684,97 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isChosen) BurnishedAmber.copy(alpha = 0.12f) else ObsidianCanvas)
-                                    .border(
-                                        1.dp,
-                                        if (isChosen) BurnishedAmber else HairlineRule,
-                                        RoundedCornerShape(10.dp),
-                                    )
+                                    .border(1.dp, if (isChosen) BurnishedAmber else HairlineRule, RoundedCornerShape(10.dp))
                                     .clickable { pendingVoiceId = voice.id }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .then(
-                                                if (isChosen) {
-                                                    Modifier.background(BurnishedAmber)
-                                                } else {
-                                                    Modifier.border(1.dp, DimSlate, CircleShape)
-                                                },
-                                            ),
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).then(if (isChosen) Modifier.background(BurnishedAmber) else Modifier.border(1.dp, DimSlate, CircleShape)))
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = voice.label,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (isChosen) AlabasterBone else MutedAsh,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Text(voice.label, style = MaterialTheme.typography.bodySmall, color = if (isChosen) AlabasterBone else MutedAsh, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text(
-                                    text = "Preview",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = BurnishedAmber,
-                                    modifier = Modifier
-                                        .clickable {
-                                            pendingVoiceId = voice.id
-                                            onPreviewTtsVoice(voice.id)
-                                        }
-                                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                                )
+                                Text("Preview", style = MaterialTheme.typography.labelMedium, color = BurnishedAmber, modifier = Modifier.clickable { pendingVoiceId = voice.id; onPreviewTtsVoice(voice.id) }.padding(horizontal = 6.dp, vertical = 4.dp))
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = pendingVoiceId != null,
-                    onClick = {
-                        pendingVoiceId?.let(onSelectTtsVoice)
-                        showTtsVoiceDialog = false
-                    },
-                ) {
+                TextButton(enabled = pendingVoiceId != null, onClick = { pendingVoiceId?.let(onSelectTtsVoice); showTtsVoiceDialog = false }) {
                     Text("Save", color = if (pendingVoiceId != null) BurnishedAmber else DimSlate)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showTtsVoiceDialog = false }) {
-                    Text("Cancel", color = MutedAsh)
-                }
-            },
+            dismissButton = { TextButton(onClick = { showTtsVoiceDialog = false }) { Text("Cancel", color = MutedAsh) } },
         )
     }
 }
+
+@Composable
+private fun StatusHeaderCard(state: AssistantState) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(GraphiteElevated)
+            .border(1.dp, HairlineRule, RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        StatusPill(label = "Listening", value = if (state.alwaysListeningEnabled) "On" else "Off", active = state.alwaysListeningEnabled)
+        StatusPill(label = "Backend", value = if (state.backendConfigured && !state.backendOffline) "Ready" else "Check", active = state.backendConfigured && !state.backendOffline)
+        StatusPill(label = "Voice", value = if (state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet) "Cartesia" else "Offline", active = state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet)
+    }
+}
+
+@Composable
+private fun StatusPill(label: String, value: String, active: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(color = if (active) MutedSage else DimSlate, filled = active)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(value, style = MaterialTheme.typography.labelMedium, color = AlabasterBone)
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DimSlate)
+    }
+}
+
+@Composable
+private fun SettingIconRow(
+    icon: @Composable () -> Unit,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) { icon() }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = AlabasterBone)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MutedAsh, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        ChevronRightIcon(tint = DimSlate, size = 12.dp)
+    }
+}
+
+@Composable
+private fun amberSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ObsidianCanvas,
+    checkedTrackColor = BurnishedAmber,
+    uncheckedThumbColor = MutedAsh,
+    uncheckedTrackColor = ObsidianCanvas,
+    uncheckedBorderColor = HairlineRule,
+)
 
 @Composable
 private fun darkFieldColors() = OutlinedTextFieldDefaults.colors(
@@ -973,6 +825,7 @@ private fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .alpha(if (enabled) 1f else 0.52f)
             .then(if (enabled && onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -980,20 +833,10 @@ private fun SettingRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AlabasterBone,
-            )
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = AlabasterBone)
             if (subtitle != null) {
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MutedAsh,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MutedAsh, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         trailing()
@@ -1006,11 +849,7 @@ private fun ValueChevron(
     isConfigured: Boolean,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (isConfigured) MutedSage else DimSlate,
-        )
+        Text(text, style = MaterialTheme.typography.labelMedium, color = if (isConfigured) MutedSage else DimSlate)
         Spacer(modifier = Modifier.width(6.dp))
         ChevronRightIcon(tint = DimSlate, size = 12.dp)
     }
