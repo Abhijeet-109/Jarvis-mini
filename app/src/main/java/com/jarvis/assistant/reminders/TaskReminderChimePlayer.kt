@@ -46,7 +46,7 @@ object TaskReminderChimePlayer {
 
         val chunks = mutableListOf<ShortArray>()
         notes.forEachIndexed { idx, (freq, ms) ->
-            chunks.add(generateBellTone(sampleRate, freq, ms, gain = if (urgent) 0.36 else 0.25))
+            chunks.add(generateBellTone(sampleRate, freq, ms, gain = if (urgent) 0.20 else 0.16))
             if (idx < notes.lastIndex) {
                 chunks.add(ShortArray((sampleRate * 0.05).toInt()))
             }
@@ -63,7 +63,7 @@ object TaskReminderChimePlayer {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )

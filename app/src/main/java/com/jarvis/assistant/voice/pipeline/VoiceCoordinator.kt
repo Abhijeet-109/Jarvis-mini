@@ -1,6 +1,13 @@
 package com.jarvis.assistant.voice.pipeline
 
 import android.util.Log
+import com.jarvis.assistant.calls.CallLockPolicyGate
+import com.jarvis.assistant.calls.ContactMatchResult
+import com.jarvis.assistant.calls.HeadsetAndRideModeManager
+import com.jarvis.assistant.calls.LocalContact
+import com.jarvis.assistant.calls.LocalContactMatcher
+import com.jarvis.assistant.calls.LocalContactsLoader
+import com.jarvis.assistant.calls.UtilityActionExecutor
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.core.model.AssistantStatus
 import com.jarvis.assistant.core.model.HistoryItem
@@ -12,6 +19,10 @@ import com.jarvis.assistant.data.local.CartesiaConfigStore
 import com.jarvis.assistant.data.local.HistoryRepository
 import com.jarvis.assistant.data.remote.BackendResult
 import com.jarvis.assistant.data.remote.JarvisBackendClient
+import com.jarvis.assistant.diagnostics.DiagnosticsLog
+import com.jarvis.assistant.intelligence.OfflineCommandEngine
+import com.jarvis.assistant.intelligence.OfflineIntent
+import com.jarvis.assistant.intelligence.RouteTarget
 import com.jarvis.assistant.reminders.AlertTone
 import com.jarvis.assistant.reminders.CustomReminder
 import com.jarvis.assistant.reminders.CustomReminderEngine
@@ -63,6 +74,9 @@ class VoiceCoordinator(
     private val backendClient: JarvisBackendClient? = null,
     private val cartesiaConfigStore: CartesiaConfigStore? = null,
     private val phoneToolExecutor: PhoneToolExecutor? = null,
+    private val contactsLoader: LocalContactsLoader? = null,
+    private val utilityActionExecutor: UtilityActionExecutor? = null,
+    private val headsetAndRideManager: HeadsetAndRideModeManager? = null,
     private val reminderScheduler: TaskReminderScheduler? = null,
     private val customReminderEngine: CustomReminderEngine? = null,
     private val fallbackTtsEngine: TextToSpeechEngine? = null,
@@ -73,6 +87,8 @@ class VoiceCoordinator(
     private val postWakeAckDelayMs: Long = POST_WAKE_ACK_GUARD_MS,
 ) {
     private val stateMachine = VoiceStateMachine()
+    private val offlineEngine = OfflineCommandEngine()
+    private var pendingCallContact: LocalContact? = null
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     private val initialSensitivity = wakeWordPrefs?.loadSensitivity()
@@ -404,10 +420,10 @@ class VoiceCoordinator(
             startSpeakingCadence()
             cartesia.playCachedPcm(
                 pcmBytes = cachedPcm,
-                useAlarmStream = true,
+                useAlarmStream = false,
                 onFirstAudioWritten = {
                     val gap = (System.currentTimeMillis() - chimeEndedMs).coerceAtLeast(0L)
-                    logD("Instant alert chime->speech gap=${gap}ms (cached PCM, USAGE_ALARM, 0 network)")
+                    logD("Instant alert chime->speech gap=${gap}ms (cached PCM, matched volume, 0 network)")
                     _uiState.update { it.copy(lastChimeToSpeechGapMs = gap) }
                 },
                 onDone = { finishCallback() },
@@ -1304,26 +1320,198 @@ class VoiceCoordinator(
     }
 
     private fun sendToBackendInternal(text: String) {
-        // Stage 1: Try strict local phone tools BEFORE calling n8n.
-        val localCmd = LocalCommandRouter.route(text)
-        val executor = phoneToolExecutor
-        if (localCmd != null && executor != null) {
-            val result = executor.execute(localCmd)
-            logD("Local phone tool $localCmd -> ok=${result.succeeded}")
-            runCatching { onHapticPulse?.invoke() }
-            if (result.needsOverlayPermission) {
-                runCatching { onRequestOverlayPermission?.invoke() }
+        val lower = text.trim().lowercase()
+
+        // 0. Handle voice confirmation for a pending local contact call ("Shall I call <Name>?").
+        pendingCallContact?.let { contact ->
+            when {
+                lower in setOf("yes", "yes please", "yeah", "call", "go ahead", "confirm", "sure", "yep") -> {
+                    pendingCallContact = null
+                    val util = utilityActionExecutor
+                    val res = util?.placeConfirmedCall(contact.phoneNumber)
+                    val ok = res?.succeeded == true
+                    DiagnosticsLog.record("CALL_CONFIRM_YES", 1.0f, "LOCAL_CALL", 0L)
+                    if (ok) offlineEngine.recordContactCall(contact.displayName)
+                    dispatch(
+                        VoiceEvent.BackendReply(
+                            reply = res?.spokenReply ?: "Calling unavailable, sir.",
+                            title = "Phone Call",
+                            tag = if (ok) "local · calling" else "local · blocked",
+                        ),
+                    )
+                    return
+                }
+                lower in setOf("no", "no thanks", "cancel", "stop", "don't", "nope") -> {
+                    pendingCallContact = null
+                    DiagnosticsLog.record("CALL_CONFIRM_NO", 1.0f, "LOCAL_CALL", 0L)
+                    dispatch(
+                        VoiceEvent.BackendReply(
+                            reply = "Call cancelled, sir.",
+                            title = "Phone Call",
+                            tag = "local · cancelled",
+                        ),
+                    )
+                    return
+                }
+                else -> {
+                    pendingCallContact = null
+                }
             }
+        }
+
+        // 1. Run J.A.R.V.I.S v4 OfflineCommandEngine BEFORE calling n8n.
+        val decision = offlineEngine.process(text)
+        DiagnosticsLog.record(
+            intent = decision.intent.name,
+            confidence = decision.confidence,
+            route = decision.route.name,
+            latencyMs = decision.latencyMs,
+        )
+
+        if (decision.route == RouteTarget.ASK_CLARIFICATION && decision.clarifyQuestion != null) {
             dispatch(
                 VoiceEvent.BackendReply(
-                    reply = result.spokenReply,
-                    title = "Device action",
-                    tag = if (result.succeeded) "local · instant" else "local · blocked",
+                    reply = decision.clarifyQuestion,
+                    title = "Clarification",
+                    tag = "local · ask",
                 ),
             )
             return
         }
 
+        if (decision.route == RouteTarget.LOCAL_ACTION) {
+            // 1a. Local device command(s) including chains ("torch on and volume 40") & undo.
+            if (decision.commands.isNotEmpty() && phoneToolExecutor != null) {
+                val replies = mutableListOf<String>()
+                var anyBlocked = false
+                var needsOverlay = false
+                for (cmd in decision.commands) {
+                    val result = phoneToolExecutor.execute(cmd)
+                    if (result.succeeded) {
+                        offlineEngine.recordExecuted(cmd)
+                    } else {
+                        anyBlocked = true
+                    }
+                    if (result.needsOverlayPermission) needsOverlay = true
+                    replies.add(result.spokenReply)
+                }
+                runCatching { onHapticPulse?.invoke() }
+                if (needsOverlay) {
+                    runCatching { onRequestOverlayPermission?.invoke() }
+                }
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = replies.joinToString(" "),
+                        title = "Device action",
+                        tag = if (!anyBlocked) "local · instant" else "local · blocked",
+                    ),
+                )
+                return
+            }
+
+            // 1b. Local voice-confirmed contact call (100% on-device, zero network!).
+            if (decision.intent == OfflineIntent.CALL_CONTACT) {
+                val loader = contactsLoader
+                if (loader == null || !loader.hasPermission()) {
+                    dispatch(
+                        VoiceEvent.BackendReply(
+                            reply = "Please allow Contacts permission in Android settings so I can call by name, sir.",
+                            title = "Contacts needed",
+                            tag = "local · blocked",
+                        ),
+                    )
+                    return
+                }
+                val match = LocalContactMatcher.match(decision.targetText, loader.loadAll())
+                when (match) {
+                    is ContactMatchResult.Single -> {
+                        val policy = headsetAndRideManager?.lockScreenCallPolicy
+                            ?: com.jarvis.assistant.calls.LockScreenCallPolicy.ALL_CONTACTS
+                        val allowed = CallLockPolicyGate.isAllowed(
+                            policy = policy,
+                            isDeviceLocked = isDeviceLockedProvider(),
+                            isFavorite = match.contact.isFavorite,
+                        )
+                        if (!allowed) {
+                            dispatch(
+                                VoiceEvent.BackendReply(
+                                    reply = "Please unlock your phone to place that call, sir.",
+                                    title = "Locked",
+                                    tag = "local · privacy",
+                                ),
+                            )
+                            return
+                        }
+                        pendingCallContact = match.contact
+                        dispatch(
+                            VoiceEvent.BackendReply(
+                                reply = "Shall I call ${match.contact.displayName}?",
+                                title = "Confirm Call",
+                                tag = "local · private",
+                            ),
+                        )
+                        return
+                    }
+                    is ContactMatchResult.Ambiguous -> {
+                        val names = match.candidates.take(3).joinToString(", ") { it.displayName }
+                        dispatch(
+                            VoiceEvent.BackendReply(
+                                reply = "I found several matches: $names. Which one should I call, sir?",
+                                title = "Choose Contact",
+                                tag = "local · private",
+                            ),
+                        )
+                        return
+                    }
+                    ContactMatchResult.NotFound -> {
+                        dispatch(
+                            VoiceEvent.BackendReply(
+                                reply = "I couldn't find that contact on your phone, sir.",
+                                title = "Not Found",
+                                tag = "local · private",
+                            ),
+                        )
+                        return
+                    }
+                }
+            }
+
+            // 1c. Native utility actions (alarm, timer, maps navigation, find my phone).
+            val util = utilityActionExecutor
+            if (util != null) {
+                val res = when (decision.intent) {
+                    OfflineIntent.FIND_PHONE -> util.findMyPhone()
+                    OfflineIntent.NAVIGATE -> util.navigateTo(decision.targetText)
+                    OfflineIntent.SET_ALARM -> {
+                        val timeMatch = Regex("""(\d{1,2})(?::|\s+)?(\d{2})?\s*(am|pm)?""").find(decision.targetText)
+                        var h = timeMatch?.groupValues?.get(1)?.toIntOrNull() ?: 7
+                        val m = timeMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
+                        val ampm = timeMatch?.groupValues?.get(3).orEmpty()
+                        if (ampm == "pm" && h < 12) h += 12
+                        if (ampm == "am" && h == 12) h = 0
+                        util.setSystemAlarm(h, m)
+                    }
+                    OfflineIntent.SET_TIMER -> {
+                        val num = Regex("""(\d+)""").find(decision.targetText)?.groupValues?.get(1)?.toIntOrNull() ?: 5
+                        val secs = if (decision.targetText.contains("sec")) num else if (decision.targetText.contains("hour")) num * 3600 else num * 60
+                        util.setSystemTimer(secs)
+                    }
+                    else -> null
+                }
+                if (res != null) {
+                    dispatch(
+                        VoiceEvent.BackendReply(
+                            reply = res.spokenReply,
+                            title = "Utility",
+                            tag = if (res.succeeded) "local · instant" else "local · blocked",
+                        ),
+                    )
+                    return
+                }
+            }
+        }
+
+        val backendQuery = if (decision.intent == OfflineIntent.MORNING_BRIEFING) decision.targetText else text
         val client = backendClient
         if (client == null || !currentConfig.isConfigured) {
             dispatch(
@@ -1338,7 +1526,7 @@ class VoiceCoordinator(
 
         processingJob?.cancel()
         processingJob = scope.launch {
-            when (val result = client.sendCommand(currentConfig, text)) {
+            when (val result = client.sendCommand(currentConfig, backendQuery)) {
                 is BackendResult.Success -> {
                     if (customReminderEngine != null) {
                         customReminderEngine.syncFromReply(result.reply)

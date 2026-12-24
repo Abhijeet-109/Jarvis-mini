@@ -34,13 +34,13 @@ data class WakeSensitivityConfig(
     val keywordsThreshold: Float,
 ) {
     companion object {
-        const val DEFAULT_SENSITIVITY = 0.62f
+        const val DEFAULT_SENSITIVITY = 0.78f
 
         fun fromSlider(raw: Float): WakeSensitivityConfig {
             val s = raw.coerceIn(0f, 1f)
-            // Higher boosting score & lower trigger threshold make detection easier.
-            val score = (1.2f + s * 1.6f).coerceIn(1.2f, 2.8f)
-            val threshold = (0.50f - s * 0.40f).coerceIn(0.10f, 0.50f)
+            // Higher boosting score & lower trigger threshold make all 4 wake phrases catch crisply.
+            val score = (1.6f + s * 1.6f).coerceIn(1.6f, 3.2f)
+            val threshold = (0.42f - s * 0.34f).coerceIn(0.08f, 0.42f)
             return WakeSensitivityConfig(
                 sensitivity = s,
                 keywordsScore = score,

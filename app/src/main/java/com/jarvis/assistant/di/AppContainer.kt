@@ -2,6 +2,9 @@ package com.jarvis.assistant.di
 
 import android.app.KeyguardManager
 import android.content.Context
+import com.jarvis.assistant.calls.HeadsetAndRideModeManager
+import com.jarvis.assistant.calls.LocalContactsLoader
+import com.jarvis.assistant.calls.UtilityActionExecutor
 import com.jarvis.assistant.core.model.AssistantState
 import com.jarvis.assistant.data.local.BackendConfig
 import com.jarvis.assistant.data.local.BackendConfigStore
@@ -63,6 +66,9 @@ class AppContainer(
         piperTtsEngine
     },
     val phoneToolExecutor: PhoneToolExecutor? = context?.let { AndroidPhoneToolExecutor(it) },
+    val contactsLoader: LocalContactsLoader? = context?.let { LocalContactsLoader(it) },
+    val utilityActionExecutor: UtilityActionExecutor? = context?.let { UtilityActionExecutor(it) },
+    val headsetAndRideManager: HeadsetAndRideModeManager? = context?.let { HeadsetAndRideModeManager(it) },
     val alertAudioCache: AlertAudioCache? = if (context != null && cartesiaConfigStore != null) {
         AlertAudioCache(context, cartesiaConfigStore)
     } else {
@@ -137,6 +143,9 @@ class AppContainer(
             backendClient = backendClient,
             cartesiaConfigStore = cartesiaConfigStore,
             phoneToolExecutor = phoneToolExecutor,
+            contactsLoader = contactsLoader,
+            utilityActionExecutor = utilityActionExecutor,
+            headsetAndRideManager = headsetAndRideManager,
             reminderScheduler = null,
             customReminderEngine = customReminderEngine,
             fallbackTtsEngine = piperTtsEngine,
