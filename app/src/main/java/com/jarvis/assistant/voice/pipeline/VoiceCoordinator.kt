@@ -88,6 +88,7 @@ class VoiceCoordinator(
 ) {
     private val stateMachine = VoiceStateMachine()
     private val offlineEngine = OfflineCommandEngine()
+    private val policyGate = com.jarvis.assistant.brain.PolicyGate()
     private var pendingCallContact: LocalContact? = null
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -1386,6 +1387,17 @@ class VoiceCoordinator(
                 var anyBlocked = false
                 var needsOverlay = false
                 for (cmd in decision.commands) {
+                    if (cmd is com.jarvis.assistant.tools.PhoneToolCommand.OpenApp) {
+                        val gateRes = policyGate.evaluate(
+                            call = com.jarvis.assistant.brain.ToolCall("open_app", mapOf("name" to cmd.appName)),
+                            isDeviceLocked = isDeviceLockedProvider(),
+                        )
+                        if (gateRes is com.jarvis.assistant.brain.PolicyDecision.Deny) {
+                            anyBlocked = true
+                            replies.add(gateRes.spoken)
+                            continue
+                        }
+                    }
                     val result = phoneToolExecutor.execute(cmd)
                     if (result.succeeded) {
                         offlineEngine.recordExecuted(cmd)
@@ -1607,7 +1619,8 @@ class VoiceCoordinator(
         startSpeakingCadence()
         var completed = false
         replyTtsSafetyJob?.cancel()
-        val safetyTimeoutMs = maxOf(8_000L, textToSpeak.length * 95L)
+        // Generous budget covering synthesis latency + full playback of long task lists.
+        val safetyTimeoutMs = maxOf(22_000L, textToSpeak.length * 160L)
         replyTtsSafetyJob = scope.launch {
             delay(safetyTimeoutMs)
             if (!completed) {

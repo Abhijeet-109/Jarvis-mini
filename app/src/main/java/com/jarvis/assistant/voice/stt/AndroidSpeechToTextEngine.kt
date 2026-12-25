@@ -42,6 +42,10 @@ class AndroidSpeechToTextEngine(
             else -> "Unavailable"
         }
 
+    var languageTag: String = DEFAULT_LANGUAGE_TAG
+    var commandSilenceTimeoutMs: Long = DEFAULT_COMMAND_SILENCE_MS
+    var dictationMode: Boolean = false
+
     override fun startListening(onEvent: (SpeechToTextEvent) -> Unit) {
         mainHandler.post {
             if (!isAvailable) {
@@ -55,18 +59,18 @@ class AndroidSpeechToTextEngine(
             val engine = ensureRecognizer()
             engine.setRecognitionListener(listener)
 
+            val silenceMs = if (dictationMode) 1_800L else commandSilenceTimeoutMs.coerceIn(600L, 3_000L)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag.ifBlank { DEFAULT_LANGUAGE_TAG })
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag.ifBlank { DEFAULT_LANGUAGE_TAG })
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                // Prevent clipping or finalizing prematurely on brief pauses in a sentence.
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4_500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_600L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_200L)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_HYPOTHESES)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs + 250L)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 }
@@ -192,5 +196,11 @@ class AndroidSpeechToTextEngine(
         }
 
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    }
+
+    companion object {
+        const val DEFAULT_LANGUAGE_TAG = "en-IN"
+        const val DEFAULT_COMMAND_SILENCE_MS = 900L
+        const val MAX_HYPOTHESES = 5
     }
 }

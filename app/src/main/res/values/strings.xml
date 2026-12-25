@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">J.A.R.V.I.S</string>
+    <string name="accessibility_service_description">Lets J.A.R.V.I.S lock and unlock your screen by voice, swipe the lock screen, and navigate hands-free. Payment and banking apps are blocked.</string>
 </resources>

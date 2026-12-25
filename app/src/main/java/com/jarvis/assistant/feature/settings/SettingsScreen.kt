@@ -297,7 +297,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = state.cartesiaPreviewStatus ?: "Primary → Backup key → Android offline fallback",
+                                text = state.cartesiaPreviewStatus ?: "Voice Pack → Reply Cache → Live Cartesia → On-device Piper",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedAsh,
                                 modifier = Modifier.weight(1f).padding(end = 10.dp),
@@ -320,8 +320,8 @@ fun SettingsScreen(
                     SectionEyebrow("OFFLINE FALLBACK & PRIVACY")
                     SettingsGroup {
                         SettingRow(
-                            title = "Android TTS fallback",
-                            subtitle = "Choose and preview offline English voice",
+                            title = "On-device Piper fallback",
+                            subtitle = "Private names & offline speech (Android TTS removed)",
                             onClick = { showTtsVoiceDialog = true },
                             trailing = { ValueChevron(text = "Voices", isConfigured = state.ttsConfigured) },
                         )

@@ -11,6 +11,15 @@ import java.util.Locale
  */
 class PersistentReplyCache(context: Context) {
     private val cacheDir = File(context.applicationContext.filesDir, "reply_cache").apply { mkdirs() }
+    private val versionFile = File(cacheDir, ".cache_version")
+
+    init {
+        val currentVer = runCatching { versionFile.readText().trim().toInt() }.getOrDefault(0)
+        if (currentVer < CACHE_VERSION) {
+            cacheDir.listFiles()?.forEach { if (it.extension == "pcm") runCatching { it.delete() } }
+            runCatching { versionFile.writeText(CACHE_VERSION.toString()) }
+        }
+    }
 
     fun get(normalizedText: String): ByteArray? {
         val file = fileFor(normalizedText)
@@ -45,5 +54,9 @@ class PersistentReplyCache(context: Context) {
     private fun sha256(input: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        const val CACHE_VERSION = 2
     }
 }

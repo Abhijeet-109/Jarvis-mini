@@ -1,17 +1,30 @@
 package com.jarvis.assistant.voice.tts
 
 import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * Pure-Kotlin loudness normalizer and soft peak limiter for 16-bit little-endian PCM.
- * Keeps alert and voice-pack audio consistently loud without digital clipping.
+ * Pure-Kotlin loudness normalizer and C¹-continuous soft peak limiter for 16-bit LE PCM.
+ * Eliminates the knee discontinuity that caused torn alert audio in v4.0.
  */
 object PcmLoudnessNormalizer {
-    private const val TARGET_RMS = 0.22f
-    private const val MAX_GAIN = 3.5f
-    private const val LIMITER_CEILING = 0.94f
+    const val TARGET_RMS = 0.22f
+    const val MAX_GAIN = 3.5f
+    const val KNEE = 0.75f
+    const val LIMITER_CEILING = 0.94f
+
+    /** Continuous soft-knee limiter mapping any real input smoothly into (-ceiling, +ceiling). */
+    fun softLimit(x: Float): Float {
+        val room = LIMITER_CEILING - KNEE
+        val a = abs(x)
+        return if (a <= KNEE) {
+            x
+        } else {
+            sign(x) * (KNEE + room * tanh((a - KNEE) / room))
+        }.coerceIn(-LIMITER_CEILING, LIMITER_CEILING)
+    }
 
     fun normalizeAndLimit(pcmBytes: ByteArray, targetRms: Float = TARGET_RMS): ByteArray {
         if (pcmBytes.size < 4) return pcmBytes
@@ -33,14 +46,7 @@ object PcmLoudnessNormalizer {
         val gain = (targetRms / rms).coerceIn(0.5f, MAX_GAIN)
         val out = ByteArray(sampleCount * 2)
         for (i in 0 until sampleCount) {
-            val amplified = samples[i] * gain
-            // Soft tanh limiter above 0.75 keeps peaks natural and strictly prevents clipping.
-            val limited = if (abs(amplified) > 0.75f) {
-                LIMITER_CEILING * tanh(amplified / LIMITER_CEILING)
-            } else {
-                amplified
-            }.coerceIn(-LIMITER_CEILING, LIMITER_CEILING)
-
+            val limited = softLimit(samples[i] * gain)
             val pcmShort = (limited * 32767f).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 .toShort()

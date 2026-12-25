@@ -26,7 +26,17 @@ class AlertAudioCache(
     private val fetcher: CartesiaHttpFetcher = DefaultCartesiaHttpFetcher(),
 ) {
     private val cacheDir = File(context.applicationContext.filesDir, "alert_audio").apply { mkdirs() }
+    private val versionFile = File(cacheDir, ".cache_version")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        val currentVer = runCatching { versionFile.readText().trim().toInt() }.getOrDefault(0)
+        if (currentVer < CACHE_VERSION) {
+            cacheDir.listFiles()?.forEach { if (it.extension == "pcm") runCatching { it.delete() } }
+            runCatching { versionFile.writeText(CACHE_VERSION.toString()) }
+            Log.d(TAG, "Cleared old alert audio cache (upgraded $currentVer -> $CACHE_VERSION)")
+        }
+    }
 
     fun fileFor(alertId: String, stage: Int): File {
         val safe = alertId.replace(Regex("""[^A-Za-z0-9_-]"""), "_").take(48)
@@ -98,5 +108,6 @@ class AlertAudioCache(
 
     private companion object {
         const val TAG = "JarvisAlertCache"
+        const val CACHE_VERSION = 2
     }
 }

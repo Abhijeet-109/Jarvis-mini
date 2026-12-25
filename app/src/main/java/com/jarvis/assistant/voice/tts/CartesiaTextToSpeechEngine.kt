@@ -257,6 +257,7 @@ class CartesiaTextToSpeechEngine(
                 pcmBytes = prepared,
                 onFirstAudioWritten = onFirstAudioWritten,
                 useAlarmStream = useAlarmStream,
+                alreadyNormalized = useAlarmStream,
             )
             _liveAmplitude.value = 0f
             _isSpeaking.value = false
@@ -279,7 +280,7 @@ class CartesiaTextToSpeechEngine(
             _activeSourceLabel.value = "Benedict · Pack"
             _isSpeaking.value = true
             activeJob = scope.launch {
-                playPcmWithAmplitude(packPcm, onFirstAudioWritten = null)
+                playPcmWithAmplitude(packPcm, onFirstAudioWritten = null, alreadyNormalized = true)
                 _liveAmplitude.value = 0f
                 _isSpeaking.value = false
                 onDone()
@@ -293,7 +294,7 @@ class CartesiaTextToSpeechEngine(
             _activeSourceLabel.value = "Benedict · Cached"
             _isSpeaking.value = true
             activeJob = scope.launch {
-                playPcmWithAmplitude(cachedReplyPcm, onFirstAudioWritten = null)
+                playPcmWithAmplitude(cachedReplyPcm, onFirstAudioWritten = null, alreadyNormalized = true)
                 _liveAmplitude.value = 0f
                 _isSpeaking.value = false
                 onDone()
@@ -387,6 +388,7 @@ class CartesiaTextToSpeechEngine(
         pcmBytes: ByteArray,
         onFirstAudioWritten: (() -> Unit)?,
         useAlarmStream: Boolean = false,
+        alreadyNormalized: Boolean = false,
     ) {
         val minBuf = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
@@ -420,7 +422,12 @@ class CartesiaTextToSpeechEngine(
             val volScale = VoiceBoostMath.alertVolumeScale(boostPrefs?.loadAlertVolume() ?: VoiceBoostMath.DEFAULT_ALERT_VOLUME)
             runCatching { track.setVolume(volScale) }
         }
-        val gainMb = if (useAlarmStream) 300 else VoiceBoostMath.loudnessGainMb(currentBoost)
+        // Do NOT stack LoudnessEnhancer onto already-normalized PCM (prevents distortion/tearing).
+        val gainMb = when {
+            alreadyNormalized -> 0
+            useAlarmStream -> 0
+            else -> VoiceBoostMath.loudnessGainMb(currentBoost)
+        }
         val enhancer = if (gainMb > 0) {
             runCatching {
                 LoudnessEnhancer(track.audioSessionId).apply {
@@ -462,6 +469,14 @@ class CartesiaTextToSpeechEngine(
                     _liveAmplitude.value = (rms * 3.8f).coerceIn(0f, 1f)
                 }
                 offset += written
+            }
+            // Wait for AudioTrack playback head to drain completely before releasing (prevents tail clipping).
+            val totalFrames = (pcmBytes.size / 2).toLong()
+            val drainDeadlineMs = System.currentTimeMillis() + 2_000L
+            while (activeTrack === track && System.currentTimeMillis() < drainDeadlineMs) {
+                val head = runCatching { track.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(totalFrames)
+                if (head >= totalFrames) break
+                Thread.sleep(20L)
             }
         } catch (_: Throwable) {
             // Cancelled or interrupted cleanly.

@@ -36,4 +36,19 @@ class PcmLoudnessNormalizerTest {
         assertTrue("Expected soft limiting ($afterPeak <= 0.95)", afterPeak <= 0.95f)
         assertTrue("Expected audible level ($afterPeak > 0.4)", abs(afterPeak) > 0.4f)
     }
+
+    @Test
+    fun `soft limiter is strictly continuous across -3 to +3 sweep with zero jumps`() {
+        val step = 0.001f
+        var x = -3.0f
+        var prevY = PcmLoudnessNormalizer.softLimit(x)
+        while (x <= 3.0f) {
+            x += step
+            val y = PcmLoudnessNormalizer.softLimit(x)
+            val jump = abs(y - prevY)
+            // Derivative of C¹ tanh knee is <= 1.0 everywhere, so |dy| <= step + tiny float margin.
+            assertTrue("Discontinuity at x=$x: jump=$jump > ${step * 1.15f}", jump <= step * 1.15f)
+            prevY = y
+        }
+    }
 }

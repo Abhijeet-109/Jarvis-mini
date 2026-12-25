@@ -99,15 +99,20 @@ object TaskReminderChimePlayer {
     ): ShortArray {
         val total = (sampleRate * durationMs) / 1000
         val out = ShortArray(total)
-        val attackSamples = (sampleRate * 0.008).toInt().coerceAtLeast(1)
+        val fadeSamples = (sampleRate * 0.010).toInt().coerceAtLeast(1)
         for (i in 0 until total) {
             val t = i.toDouble() / sampleRate
-            val attack = if (i < attackSamples) i.toDouble() / attackSamples else 1.0
+            val fadeIn = if (i < fadeSamples) i.toDouble() / fadeSamples else 1.0
+            val fadeOut = if (i >= total - fadeSamples) {
+                (total - 1 - i).coerceAtLeast(0).toDouble() / fadeSamples
+            } else {
+                1.0
+            }
             val decay = exp(-t * 6.0)
             val wave = sin(2.0 * PI * freqHz * t) * 0.78 +
                 sin(2.0 * PI * (freqHz * 2.0) * t) * 0.16 +
                 sin(2.0 * PI * (freqHz * 3.0) * t) * 0.06
-            val sample = wave * gain * attack * decay
+            val sample = wave * gain * fadeIn * fadeOut * decay
             out[i] = (sample * Short.MAX_VALUE).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 .toShort()

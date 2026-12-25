@@ -172,7 +172,7 @@ class JarvisListeningService : Service() {
                 coordinator.setBackgroundServiceActive(true, paused = false)
                 observeCoordinatorState()
                 updateNotification()
-                return START_NOT_STICKY
+                return START_STICKY
             }
         }
     }
@@ -288,7 +288,8 @@ class JarvisListeningService : Service() {
             it.setReferenceCounted(false)
             wakeLock = it
         }
-        runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
+        // Held indefinitely while actively listening; released cleanly on pause/stop/destroy.
+        runCatching { lock.acquire() }
     }
 
     private fun releaseWakeLock() {

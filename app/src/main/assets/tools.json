@@ -1,0 +1,245 @@
+[
+  {
+    "name": "torch_on",
+    "title": "Turn torch on",
+    "args": {},
+    "examples": ["torch on", "turn on the torch", "flashlight on", "light on"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "torch_off",
+    "title": "Turn torch off",
+    "args": {},
+    "examples": ["torch off", "turn off the torch", "flashlight off", "light off"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "set_volume",
+    "title": "Set volume",
+    "args": { "percent": { "type": "int", "required": true } },
+    "examples": ["set volume to 60%", "volume up to 70%", "volume down to 30%"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "adjust_volume",
+    "title": "Adjust volume",
+    "args": { "delta": { "type": "int", "required": true } },
+    "examples": ["volume up", "volume down", "volume up by 10", "volume down by 15"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "mute_volume",
+    "title": "Mute media",
+    "args": {},
+    "examples": ["mute", "mute volume", "silence"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "set_brightness",
+    "title": "Set brightness",
+    "args": { "percent": { "type": "int", "required": true } },
+    "examples": ["brightness 40", "set brightness to 80%", "dimmer"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "set_dnd",
+    "title": "Do not disturb",
+    "args": { "enabled": { "type": "boolean", "required": true } },
+    "examples": ["do not disturb on", "turn on dnd", "do not disturb off"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "battery_status",
+    "title": "Check battery",
+    "args": {},
+    "examples": ["what is my battery", "battery level", "battery status"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "current_time",
+    "title": "Current time",
+    "args": {},
+    "examples": ["what time is it", "tell me the time"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "open_app",
+    "title": "Open an app",
+    "args": { "name": { "type": "string", "required": true } },
+    "examples": ["open YouTube", "launch WhatsApp", "open Chrome"],
+    "confirm": false,
+    "allowedWhenLocked": "none",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "call_contact",
+    "title": "Call someone",
+    "args": {
+      "name": { "type": "string", "required": true },
+      "speaker": { "type": "boolean", "default": false }
+    },
+    "examples": ["call mom", "call mom on speaker", "ring dad"],
+    "confirm": true,
+    "allowedWhenLocked": "favourites",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "answer_call",
+    "title": "Answer incoming call",
+    "args": {},
+    "examples": ["answer", "answer call", "pick up"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "end_call",
+    "title": "Reject or hang up",
+    "args": {},
+    "examples": ["reject", "hang up", "end call"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "unlock_phone",
+    "title": "Unlock phone",
+    "args": { "passphrase": { "type": "string", "required": false } },
+    "examples": ["unlock my phone", "unlock device"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "lock_phone",
+    "title": "Lock phone",
+    "args": {},
+    "examples": ["lock my phone", "lock screen"],
+    "confirm": true,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "clear_temp_cache",
+    "title": "Clear temporary cache",
+    "args": { "target": { "type": "string", "default": "app_cache" } },
+    "examples": ["clear temp files", "clean cache", "delete temp cache"],
+    "confirm": true,
+    "allowedWhenLocked": "none",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "set_alarm",
+    "title": "Set an alarm",
+    "args": { "time": { "type": "string", "required": true } },
+    "examples": ["set alarm for 7 am", "wake me at 6 30"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "set_timer",
+    "title": "Start a timer",
+    "args": { "duration": { "type": "string", "required": true } },
+    "examples": ["set timer for 5 minutes", "timer for 2 min"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "navigate",
+    "title": "Navigate in Maps",
+    "args": { "place": { "type": "string", "required": true } },
+    "examples": ["navigate to Pune station", "take me home"],
+    "confirm": false,
+    "allowedWhenLocked": "none",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "find_phone",
+    "title": "Find my phone",
+    "args": {},
+    "examples": ["find my phone", "ring my phone", "where is my phone"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "stop",
+    "title": "Stop or cancel",
+    "args": {},
+    "examples": ["stop", "cancel"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": true
+  },
+  {
+    "name": "undo",
+    "title": "Undo last action",
+    "args": {},
+    "examples": ["undo", "undo that"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "repeat",
+    "title": "Repeat last reply",
+    "args": {},
+    "examples": ["repeat", "say that again"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  },
+  {
+    "name": "help",
+    "title": "What can you do",
+    "args": {},
+    "examples": ["what can you do", "help"],
+    "confirm": false,
+    "allowedWhenLocked": "all",
+    "offline": true,
+    "safeOnPartial": false
+  }
+]

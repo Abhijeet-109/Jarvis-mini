@@ -135,11 +135,14 @@ def normalize_and_limit_pcm(pcm: bytes, target_rms: float = 0.22, ceiling: float
     if rms < 1e-4:
         return pcm
     gain = max(0.5, min(3.5, target_rms / rms))
+    knee = 0.75
+    room = ceiling - knee
     out = bytearray(count * 2)
     for i, x in enumerate(floats):
         y = x * gain
-        if abs(y) > 0.75:
-            y = ceiling * math.tanh(y / ceiling)
+        a = abs(y)
+        if a > knee:
+            y = math.copysign(knee + room * math.tanh((a - knee) / room), y)
         y = max(-ceiling, min(ceiling, y))
         struct.pack_into("<h", out, i * 2, int(y * 32767))
     return bytes(out)
