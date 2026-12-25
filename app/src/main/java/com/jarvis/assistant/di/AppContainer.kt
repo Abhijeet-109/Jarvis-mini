@@ -2,6 +2,8 @@ package com.jarvis.assistant.di
 
 import android.app.KeyguardManager
 import android.content.Context
+import com.jarvis.assistant.brain.BlockedAppsStore
+import com.jarvis.assistant.calls.FavoritesStore
 import com.jarvis.assistant.calls.HeadsetAndRideModeManager
 import com.jarvis.assistant.calls.LocalContactsLoader
 import com.jarvis.assistant.calls.UtilityActionExecutor
@@ -66,6 +68,8 @@ class AppContainer(
         piperTtsEngine
     },
     val phoneToolExecutor: PhoneToolExecutor? = context?.let { AndroidPhoneToolExecutor(it) },
+    val blockedAppsStore: BlockedAppsStore? = context?.let { BlockedAppsStore(it) },
+    val favoritesStore: FavoritesStore? = context?.let { FavoritesStore(it) },
     val contactsLoader: LocalContactsLoader? = context?.let { LocalContactsLoader(it) },
     val utilityActionExecutor: UtilityActionExecutor? = context?.let { UtilityActionExecutor(it) },
     val headsetAndRideManager: HeadsetAndRideModeManager? = context?.let { HeadsetAndRideModeManager(it) },
@@ -143,6 +147,8 @@ class AppContainer(
             backendClient = backendClient,
             cartesiaConfigStore = cartesiaConfigStore,
             phoneToolExecutor = phoneToolExecutor,
+            blockedAppsStore = blockedAppsStore,
+            favoritesStore = favoritesStore,
             contactsLoader = contactsLoader,
             utilityActionExecutor = utilityActionExecutor,
             headsetAndRideManager = headsetAndRideManager,

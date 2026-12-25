@@ -79,6 +79,10 @@ private enum class SettingsSubPage(val title: String) {
     VOICE("Voice & Boost"),
     WAKE("Wake & Listening"),
     CONNECTION("Connection"),
+    FAVORITES("Favourite Contacts"),
+    BLOCKED_APPS("Blocked Apps"),
+    UNLOCK_PINS("Unlock & Security PIN"),
+    SETUP("Setup Checklist"),
 }
 
 /**
@@ -191,6 +195,54 @@ fun SettingsScreen(
                             title = "Connection",
                             subtitle = state.backendStatusLabel,
                             onClick = { subPage = SettingsSubPage.CONNECTION },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    SectionEyebrow("DEVICE & PRIVACY")
+                    SettingsGroup {
+                        SettingRow(
+                            title = "Favourite Contacts",
+                            subtitle = "Pin aliases like \"Mom\" to exact numbers (on-device)",
+                            trailing = {
+                                Text("Manage", style = MaterialTheme.typography.labelMedium, color = MutedSage)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                ChevronRightIcon(tint = DimSlate)
+                            },
+                            onClick = { subPage = SettingsSubPage.FAVORITES },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Blocked Apps",
+                            subtitle = "Toggle which apps J.A.R.V.I.S can open",
+                            trailing = {
+                                Text("Toggles", style = MaterialTheme.typography.labelMedium, color = BurnishedAmber)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                ChevronRightIcon(tint = DimSlate)
+                            },
+                            onClick = { subPage = SettingsSubPage.BLOCKED_APPS },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Unlock & Security PIN",
+                            subtitle = "Screen Lock PIN, App Lock PIN & Accessibility",
+                            trailing = {
+                                Text("PINs", style = MaterialTheme.typography.labelMedium, color = BurnishedAmber)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                ChevronRightIcon(tint = DimSlate)
+                            },
+                            onClick = { subPage = SettingsSubPage.UNLOCK_PINS },
+                        )
+                        GroupDivider()
+                        SettingRow(
+                            title = "Setup Checklist",
+                            subtitle = "Fix missing Android permissions in one tap",
+                            trailing = {
+                                Text("Check", style = MaterialTheme.typography.labelMedium, color = MutedSage)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                ChevronRightIcon(tint = DimSlate)
+                            },
+                            onClick = { subPage = SettingsSubPage.SETUP },
                         )
                     }
 
@@ -497,6 +549,11 @@ fun SettingsScreen(
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
+
+                SettingsSubPage.FAVORITES -> FavoritesSubPage()
+                SettingsSubPage.BLOCKED_APPS -> BlockedAppsSubPage()
+                SettingsSubPage.UNLOCK_PINS -> UnlockSecuritySubPage()
+                SettingsSubPage.SETUP -> SetupChecklistSubPage()
             }
             Spacer(modifier = Modifier.height(16.dp))
         }

@@ -1,8 +1,11 @@
 package com.jarvis.assistant.voice.pipeline
 
 import android.util.Log
+import com.jarvis.assistant.brain.BlockedAppsStore
 import com.jarvis.assistant.calls.CallLockPolicyGate
 import com.jarvis.assistant.calls.ContactMatchResult
+import com.jarvis.assistant.calls.FavoritesMatcher
+import com.jarvis.assistant.calls.FavoritesStore
 import com.jarvis.assistant.calls.HeadsetAndRideModeManager
 import com.jarvis.assistant.calls.LocalContact
 import com.jarvis.assistant.calls.LocalContactMatcher
@@ -74,6 +77,8 @@ class VoiceCoordinator(
     private val backendClient: JarvisBackendClient? = null,
     private val cartesiaConfigStore: CartesiaConfigStore? = null,
     private val phoneToolExecutor: PhoneToolExecutor? = null,
+    private val blockedAppsStore: BlockedAppsStore? = null,
+    private val favoritesStore: FavoritesStore? = null,
     private val contactsLoader: LocalContactsLoader? = null,
     private val utilityActionExecutor: UtilityActionExecutor? = null,
     private val headsetAndRideManager: HeadsetAndRideModeManager? = null,
@@ -88,7 +93,9 @@ class VoiceCoordinator(
 ) {
     private val stateMachine = VoiceStateMachine()
     private val offlineEngine = OfflineCommandEngine()
-    private val policyGate = com.jarvis.assistant.brain.PolicyGate()
+    private val policyGate = com.jarvis.assistant.brain.PolicyGate(
+        extraBlockedPackages = { blockedAppsStore?.loadBlockedPackages().orEmpty() },
+    )
     private var pendingCallContact: LocalContact? = null
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -1424,17 +1431,24 @@ class VoiceCoordinator(
             // 1b. Local voice-confirmed contact call (100% on-device, zero network!).
             if (decision.intent == OfflineIntent.CALL_CONTACT) {
                 val loader = contactsLoader
-                if (loader == null || !loader.hasPermission()) {
-                    dispatch(
-                        VoiceEvent.BackendReply(
-                            reply = "Please allow Contacts permission in Android settings so I can call by name, sir.",
-                            title = "Contacts needed",
-                            tag = "local · blocked",
-                        ),
-                    )
-                    return
+                val savedAliases = favoritesStore?.loadAll().orEmpty()
+                val deviceContacts = if (loader != null && loader.hasPermission()) loader.loadAll() else emptyList()
+                val ranked = FavoritesMatcher.rankMatches(decision.targetText, deviceContacts, savedAliases)
+                val match = when {
+                    ranked.size == 1 -> ContactMatchResult.Single(ranked.first())
+                    ranked.size > 1 -> ContactMatchResult.Ambiguous(ranked.take(5))
+                    loader == null || !loader.hasPermission() -> {
+                        dispatch(
+                            VoiceEvent.BackendReply(
+                                reply = "Please add a Favourite Contact in Settings or allow Contacts permission, sir.",
+                                title = "Contacts needed",
+                                tag = "local · blocked",
+                            ),
+                        )
+                        return
+                    }
+                    else -> ContactMatchResult.NotFound
                 }
-                val match = LocalContactMatcher.match(decision.targetText, loader.loadAll())
                 when (match) {
                     is ContactMatchResult.Single -> {
                         val policy = headsetAndRideManager?.lockScreenCallPolicy

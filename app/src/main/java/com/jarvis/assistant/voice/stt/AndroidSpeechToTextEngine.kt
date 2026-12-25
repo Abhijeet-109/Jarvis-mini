@@ -31,18 +31,19 @@ class AndroidSpeechToTextEngine(
     private val useOnDevice: Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
+    private var forceStandardRecognizer: Boolean = false
 
     override val isAvailable: Boolean
         get() = useOnDevice || SpeechRecognizer.isRecognitionAvailable(appContext)
 
     override val displayName: String
         get() = when {
-            useOnDevice -> "Android on-device"
+            useOnDevice && !forceStandardRecognizer -> "Android on-device"
             SpeechRecognizer.isRecognitionAvailable(appContext) -> "Android built-in"
             else -> "Unavailable"
         }
 
-    var languageTag: String = DEFAULT_LANGUAGE_TAG
+    var languageTag: String = Locale.getDefault().toLanguageTag()
     var commandSilenceTimeoutMs: Long = DEFAULT_COMMAND_SILENCE_MS
     var dictationMode: Boolean = false
 
@@ -65,15 +66,15 @@ class AndroidSpeechToTextEngine(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag.ifBlank { DEFAULT_LANGUAGE_TAG })
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag.ifBlank { DEFAULT_LANGUAGE_TAG })
+                if (!forceStandardRecognizer) {
+                    val tag = languageTag.ifBlank { Locale.getDefault().toLanguageTag() }
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag)
+                }
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_HYPOTHESES)
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs)
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs + 250L)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                }
             }
 
             runCatching {
@@ -112,7 +113,7 @@ class AndroidSpeechToTextEngine(
 
     private fun ensureRecognizer(): SpeechRecognizer {
         recognizer?.let { return it }
-        val created = if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val created = if (useOnDevice && !forceStandardRecognizer && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
         } else {
             SpeechRecognizer.createSpeechRecognizer(appContext)
@@ -140,6 +141,18 @@ class AndroidSpeechToTextEngine(
 
         override fun onError(error: Int) {
             val cb = activeCallback ?: return
+
+            // Auto-recover from Error 12/13 (ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE)
+            // by switching from on-device pack to standard device SpeechRecognizer seamlessly.
+            if ((error == 12 || error == 13) && !forceStandardRecognizer && SpeechRecognizer.isRecognitionAvailable(appContext)) {
+                forceStandardRecognizer = true
+                languageTag = Locale.getDefault().toLanguageTag()
+                runCatching { recognizer?.destroy() }
+                recognizer = null
+                startListening(cb)
+                return
+            }
+
             activeCallback = null
 
             // If Android emitted a final-like partial before ERROR_NO_MATCH, avoid losing it.
@@ -160,6 +173,8 @@ class AndroidSpeechToTextEngine(
                 SpeechRecognizer.ERROR_NO_MATCH -> "Didn't catch that. Tap to try again."
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech recognizer is busy. Try again in a moment."
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected."
+                12 -> "Selected speech language is not supported on this device."
+                13 -> "Speech language pack unavailable — switched to default."
                 else -> "Speech recognition error ($error)."
             }
             cb(SpeechToTextEvent.Error(message))

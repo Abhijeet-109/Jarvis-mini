@@ -4,4 +4,6 @@
     <exclude domain="sharedpref" path="jarvis_backend_config.xml" />
     <exclude domain="sharedpref" path="jarvis_cartesia_config.xml" />
     <exclude domain="sharedpref" path="jarvis_calls_and_ride.xml" />
+    <exclude domain="sharedpref" path="jarvis_favorite_aliases.xml" />
+    <exclude domain="sharedpref" path="jarvis_blocked_apps.xml" />
 </full-backup-content>

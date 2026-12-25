@@ -25,6 +25,7 @@ class UnlockSecretStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val hasPin: Boolean get() = prefs.getString(KEY_PIN_ENC, null) != null
+    val hasAppLockPin: Boolean get() = prefs.getString(KEY_APP_PIN_ENC, null) != null
     val hasPassphrase: Boolean get() = prefs.getString(KEY_PASS_HASH, null) != null
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
@@ -70,6 +71,24 @@ class UnlockSecretStore(context: Context) {
         return MessageDigest.isEqual(expected, actual)
     }
 
+    fun saveAppLockPin(pin: String) {
+        val cleaned = pin.filter { it.isDigit() }
+        if (cleaned.length < 4) return
+        val cipher = Cipher.getInstance(AES_MODE)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        val enc = Base64.encodeToString(cipher.doFinal(cleaned.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+        prefs.edit().putString(KEY_APP_PIN_IV, iv).putString(KEY_APP_PIN_ENC, enc).apply()
+    }
+
+    fun clearScreenPin() {
+        prefs.edit().remove(KEY_PIN_IV).remove(KEY_PIN_ENC).apply()
+    }
+
+    fun clearAppLockPin() {
+        prefs.edit().remove(KEY_APP_PIN_IV).remove(KEY_APP_PIN_ENC).apply()
+    }
+
     fun clearAll() {
         prefs.edit().clear().apply()
     }
@@ -104,6 +123,8 @@ class UnlockSecretStore(context: Context) {
         const val PREFS_NAME = "jarvis_unlock_secrets"
         const val KEY_PIN_IV = "pin_iv"
         const val KEY_PIN_ENC = "pin_enc"
+        const val KEY_APP_PIN_IV = "app_pin_iv"
+        const val KEY_APP_PIN_ENC = "app_pin_enc"
         const val KEY_PASS_SALT = "pass_salt"
         const val KEY_PASS_HASH = "pass_hash"
         const val KEY_ENABLED = "unlock_enabled"

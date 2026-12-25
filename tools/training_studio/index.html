@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S Voice &amp; Intent Training Studio</title>
+  <style>
+    :root { --bg:#0d0d0f; --card:#17171b; --line:#28282f; --amber:#d9a45b; --sage:#76b08c; --text:#ece9e2; --muted:#9a958d; --red:#c96363; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:24px; max-width:960px; margin-inline:auto; }
+    h1 { font-size:22px; letter-spacing:.08em; margin:0 0 6px; }
+    p.sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+    select, input { background:#0f0f12; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; }
+    button { border:1px solid var(--line); background:#202026; color:var(--text); border-radius:10px; padding:10px 16px; font-size:14px; cursor:pointer; }
+    button.primary { background:var(--amber); color:#0d0d0f; border-color:var(--amber); font-weight:600; }
+    button.rec { background:var(--red); color:#fff; border-color:var(--red); font-weight:600; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:#23232a; color:var(--sage); }
+    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:500; }
+    audio { height:28px; }
+  </style>
+</head>
+<body>
+  <h1>J.A.R.V.I.S TRAINING STUDIO</h1>
+  <p class="sub">Record your own voice across <strong>low, normal, high, fast &amp; whispered</strong> notes for wake-word &amp; MiniLM intent fine-tuning. Everything stays 100% local in your browser.</p>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;">
+      <div>
+        <label>Intent / Wake Phrase</label><br/>
+        <select id="intent">
+          <option value="wake_jarvis">wake_jarvis ("Jarvis")</option>
+          <option value="wake_hey_jarvis">wake_hey_jarvis ("Hey Jarvis")</option>
+          <option value="wake_ok_jarvis">wake_ok_jarvis ("OK Jarvis")</option>
+          <option value="wake_up_jarvis">wake_up_jarvis ("Wake up Jarvis")</option>
+          <option value="torch_on">torch_on</option>
+          <option value="torch_off">torch_off</option>
+          <option value="set_volume">set_volume</option>
+          <option value="open_app">open_app</option>
+          <option value="call_contact">call_contact</option>
+          <option value="unlock_phone">unlock_phone</option>
+          <option value="lock_phone">lock_phone</option>
+          <option value="none">none (background / TV / chatter)</option>
+        </select>
+      </div>
+      <div>
+        <label>Pitch / Style</label><br/>
+        <select id="pitch">
+          <option>normal</option>
+          <option>low</option>
+          <option>high</option>
+          <option>whisper</option>
+          <option>fast</option>
+          <option>distant</option>
+        </select>
+      </div>
+      <div style="flex:1; min-width:200px;">
+        <label>Transcript (editable)</label><br/>
+        <input id="transcript" style="width:100%" placeholder="e.g. Jarvis, turn on the torch" />
+      </div>
+    </div>
+    <div class="row">
+      <button id="recBtn" class="primary">Start Recording</button>
+      <button id="stopBtn" disabled>Stop</button>
+      <span id="status" class="pill">Ready</span>
+      <button id="exportBtn" style="margin-left:auto">Export JSONL</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <strong>Recorded Samples (<span id="count">0</span>)</strong>
+      <button id="clearBtn">Clear Session</button>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Intent</th><th>Pitch</th><th>Transcript</th><th>Audio</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let recorder, chunks = [], samples = [];
+    const recBtn = document.getElementById('recBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusEl = document.getElementById('status');
+    const rowsEl = document.getElementById('rows');
+    const countEl = document.getElementById('count');
+
+    recBtn.onclick = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorder = new MediaRecorder(stream);
+      chunks = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        const entry = {
+          id: samples.length + 1,
+          intent: document.getElementById('intent').value,
+          pitch: document.getElementById('pitch').value,
+          text: document.getElementById('transcript').value.trim() || document.getElementById('intent').value,
+          timestamp: new Date().toISOString(),
+          url,
+        };
+        samples.push(entry);
+        render();
+        stream.getTracks().forEach(t => t.stop());
+      };
+      recorder.start();
+      recBtn.disabled = true; stopBtn.disabled = false;
+      recBtn.className = 'rec';
+      statusEl.textContent = 'Recording...';
+    };
+
+    stopBtn.onclick = () => {
+      if (recorder && recorder.state === 'recording') recorder.stop();
+      recBtn.disabled = false; stopBtn.disabled = true;
+      recBtn.className = 'primary';
+      statusEl.textContent = 'Saved locally';
+    };
+
+    function render() {
+      countEl.textContent = samples.length;
+      rowsEl.innerHTML = samples.slice().reverse().map(s =>
+        `<tr><td>${s.id}</td><td>${s.intent}</td><td>${s.pitch}</td><td>${s.text}</td><td><audio controls src="${s.url}"></audio></td></tr>`
+      ).join('');
+    }
+
+    document.getElementById('exportBtn').onclick = () => {
+      const lines = samples.map(s => JSON.stringify({ intent: s.intent, pitch: s.pitch, text: s.text, timestamp: s.timestamp }));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'application/jsonl' }));
+      a.download = 'jarvis_training_data.jsonl';
+      a.click();
+    };
+
+    document.getElementById('clearBtn').onclick = () => { samples = []; render(); };
+  </script>
+</body>
+</html>
