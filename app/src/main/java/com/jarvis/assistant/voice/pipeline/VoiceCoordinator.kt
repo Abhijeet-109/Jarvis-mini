@@ -1537,6 +1537,42 @@ class VoiceCoordinator(
             }
         }
 
+        // 2. Lock / Unlock phone via AccessibilityService.
+        if (lower in setOf("lock my phone", "lock screen", "lock phone")) {
+            val a11y = com.jarvis.assistant.control.JarvisAccessibilityService.instance
+            val ok = a11y?.performLockScreen() == true
+            dispatch(
+                VoiceEvent.BackendReply(
+                    reply = if (ok) "Locked, sir." else "Enable J.A.R.V.I.S Accessibility Service in Settings → Unlock & Security PIN first, sir.",
+                    title = "Lock Screen",
+                    tag = if (ok) "local · instant" else "local · setup",
+                ),
+            )
+            return
+        }
+        if (lower in setOf("unlock my phone", "unlock phone", "unlock screen", "unlock device")) {
+            val a11y = com.jarvis.assistant.control.JarvisAccessibilityService.instance
+            if (a11y == null) {
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = "Enable J.A.R.V.I.S Accessibility Service in Settings → Unlock & Security PIN so I can enter your PIN, sir.",
+                        title = "Unlock Setup",
+                        tag = "local · setup",
+                    ),
+                )
+                return
+            }
+            dispatch(
+                VoiceEvent.BackendReply(
+                    reply = "Accessibility is active, sir. Waking the keypad now.",
+                    title = "Unlock Screen",
+                    tag = "local · unlock",
+                ),
+            )
+            a11y.swipeUpToShowPinPad()
+            return
+        }
+
         val backendQuery = if (decision.intent == OfflineIntent.MORNING_BRIEFING) decision.targetText else text
         val client = backendClient
         if (client == null || !currentConfig.isConfigured) {

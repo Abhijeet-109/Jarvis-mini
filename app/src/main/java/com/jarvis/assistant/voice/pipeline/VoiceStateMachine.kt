@@ -237,14 +237,14 @@ class VoiceStateMachine(
                         ),
                     )
                 } else {
-                    // Standard wake flow: release KWS -> chime + natural ack -> STT.
+                    // Instant wake flow: release KWS -> short chime -> start STT immediately (no slow HTTP greeting block).
                     VoiceTransition(
-                        VoicePipelineState.WAKE_DETECTED,
+                        VoicePipelineState.LISTENING,
                         listOf(
                             VoiceEffect.StopWakeWord,
                             VoiceEffect.CancelFollowUpTimer,
-                            VoiceEffect.PlayChime(shortMode = false),
-                            VoiceEffect.SpeakWakeAck(wakeAckProvider()),
+                            VoiceEffect.PlayChime(shortMode = true),
+                            VoiceEffect.StartStt(isFollowUp = false),
                         ),
                     )
                 }

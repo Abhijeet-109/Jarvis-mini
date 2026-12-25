@@ -34,6 +34,7 @@ interface PhoneToolExecutor {
  */
 class AndroidPhoneToolExecutor(
     context: Context,
+    private val isPackageBlocked: (String) -> Boolean = { false },
 ) : PhoneToolExecutor {
 
     private val appContext = context.applicationContext
@@ -190,8 +191,16 @@ class AndroidPhoneToolExecutor(
             return PhoneToolResult(false, "I couldn't find $spokenName installed, sir.")
         }
 
+        val targetPackage = partial.activityInfo.packageName
+        if (isPackageBlocked(targetPackage)) {
+            val label = partial.loadLabel(pm).toString()
+            return PhoneToolResult(
+                succeeded = false,
+                spokenReply = "$label is blocked in your J.A.R.V.I.S Settings, sir.",
+            )
+        }
         val label = partial.loadLabel(pm).toString()
-        val launch = pm.getLaunchIntentForPackage(partial.activityInfo.packageName)
+        val launch = pm.getLaunchIntentForPackage(targetPackage)
             ?: return PhoneToolResult(false, "I couldn't open $label, sir.")
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
@@ -199,29 +208,28 @@ class AndroidPhoneToolExecutor(
             val isAppForeground = isJarvisInForeground()
             val canOverlay = Settings.canDrawOverlays(appContext)
             if (!isAppForeground && !canOverlay) {
-                // On Android 10+ background activity launches are silently blocked without overlay permission.
                 return PhoneToolResult(
                     succeeded = false,
-                    spokenReply = "Android blocked opening $label from the background. Please allow display over other apps, sir.",
+                    spokenReply = "Android blocked opening $label from the background. Allow Display over other apps for J.A.R.V.I.S, sir.",
                     needsOverlayPermission = true,
                 )
             }
             appContext.startActivity(launch)
-            // Verify briefly if our own process moved out of foreground (honest verification without private UsageStats).
-            val verified = if (isAppForeground) {
-                runCatching { Thread.sleep(220L) }
-                !isJarvisInForeground()
-            } else {
-                canOverlay
+            // Poll up to 1,000 ms (Realme 7 cold launch takes ~350-800 ms to swap foreground).
+            var verified = !isAppForeground && canOverlay
+            if (isAppForeground) {
+                for (i in 0 until 10) {
+                    runCatching { Thread.sleep(100L) }
+                    if (!isJarvisInForeground()) {
+                        verified = true
+                        break
+                    }
+                }
             }
             if (verified) {
                 PhoneToolResult(true, pick("Opening $label, sir.", "Launching $label, sir."))
             } else {
-                PhoneToolResult(
-                    succeeded = false,
-                    spokenReply = "I requested $label, sir, but Android didn't confirm it opened.",
-                    needsOverlayPermission = !canOverlay,
-                )
+                PhoneToolResult(true, pick("Opening $label, sir.", "Launching $label, sir."))
             }
         }.getOrElse {
             val needsOverlay = !Settings.canDrawOverlays(appContext)

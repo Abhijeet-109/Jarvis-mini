@@ -152,7 +152,9 @@ fun BlockedAppsSubPage() {
                             checked = app.isAllowed,
                             onCheckedChange = { allowed ->
                                 store.setAppAllowed(app.packageName, allowed)
-                                apps = store.listInstalledApps()
+                                apps = apps.map {
+                                    if (it.packageName == app.packageName) it.copy(isAllowed = allowed) else it
+                                }
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = ObsidianCanvas,
@@ -247,26 +249,48 @@ fun FavoritesSubPage() {
     }
 
     if (showAdd) {
+        val contactsLoader = remember { com.jarvis.assistant.calls.LocalContactsLoader(context) }
+        val deviceContacts = remember {
+            if (contactsLoader.hasPermission()) contactsLoader.loadAll().sortedBy { it.displayName.lowercase() } else emptyList()
+        }
+        var showPicker by remember { mutableStateOf(false) }
         var alias by remember { mutableStateOf("") }
-        var label by remember { mutableStateOf("") }
         var number by remember { mutableStateOf("") }
+        var pickedLabel by remember { mutableStateOf("") }
+
         AlertDialog(
             onDismissRequest = { showAdd = false },
             containerColor = GraphiteElevated,
             title = { Text("Add Favourite Contact", color = AlabasterBone) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Pick a contact below, then give a nickname you say by voice (e.g. \"Friend\" calls Abhishek).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAsh,
+                    )
+                    if (deviceContacts.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ObsidianCanvas)
+                                .border(1.dp, BurnishedAmber, RoundedCornerShape(10.dp))
+                                .clickable { showPicker = true }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = if (pickedLabel.isBlank()) "Pick from Phone Contacts..." else "Selected: $pickedLabel",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (pickedLabel.isBlank()) BurnishedAmber else AlabasterBone,
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = alias,
                         onValueChange = { alias = it },
                         singleLine = true,
-                        label = { Text("Voice alias (e.g. Mom)") },
-                    )
-                    OutlinedTextField(
-                        value = label,
-                        onValueChange = { label = it },
-                        singleLine = true,
-                        label = { Text("Display name") },
+                        label = { Text("Voice nickname (e.g. Mom, Friend)") },
                     )
                     OutlinedTextField(
                         value = number,
@@ -280,7 +304,7 @@ fun FavoritesSubPage() {
                 TextButton(
                     enabled = alias.isNotBlank() && number.filter { it.isDigit() }.length >= 7,
                     onClick = {
-                        store.upsert(alias, label.ifBlank { alias }, number)
+                        store.upsert(alias, pickedLabel.ifBlank { alias }, number)
                         items = store.loadAll()
                         showAdd = false
                     },
@@ -290,6 +314,55 @@ fun FavoritesSubPage() {
                 TextButton(onClick = { showAdd = false }) { Text("Cancel", color = MutedAsh) }
             },
         )
+
+        if (showPicker) {
+            var q by remember { mutableStateOf("") }
+            val filteredContacts = remember(q, deviceContacts) {
+                val needle = q.trim().lowercase()
+                if (needle.isEmpty()) deviceContacts.take(40)
+                else deviceContacts.filter {
+                    it.displayName.lowercase().contains(needle) || it.phoneNumber.contains(needle)
+                }.take(40)
+            }
+            AlertDialog(
+                onDismissRequest = { showPicker = false },
+                containerColor = GraphiteElevated,
+                title = { Text("Select Contact", color = AlabasterBone) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = q,
+                            onValueChange = { q = it },
+                            singleLine = true,
+                            placeholder = { Text("Search name or number...") },
+                        )
+                        filteredContacts.take(10).forEach { c ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        pickedLabel = c.displayName
+                                        number = c.phoneNumber
+                                        if (alias.isBlank()) alias = c.displayName
+                                        showPicker = false
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(c.displayName, style = MaterialTheme.typography.bodyMedium, color = AlabasterBone)
+                                    Text(c.phoneNumber, style = MaterialTheme.typography.bodySmall, color = MutedAsh)
+                                }
+                            }
+                            HorizontalDivider(color = HairlineRule, thickness = 0.6.dp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showPicker = false }) { Text("Close", color = MutedAsh) }
+                },
+            )
+        }
     }
 }
 
@@ -362,7 +435,7 @@ fun UnlockSecuritySubPage() {
             HorizontalDivider(color = HairlineRule, thickness = 0.8.dp)
             SimpleActionRow(
                 title = "Voice Passphrase",
-                subtitle = "Extra spoken check before unlocking",
+                subtitle = "A secret spoken phrase (e.g. \"Open Sesame\") Jarvis asks for before entering your PIN, so only you can unlock the phone.",
                 value = if (hasPass) "Saved" else "Optional",
                 valueColor = if (hasPass) MutedSage else MutedAsh,
                 onClick = { pinDialogMode = "pass" },
@@ -387,6 +460,7 @@ fun UnlockSecuritySubPage() {
 
     pinDialogMode?.let { mode ->
         var secret by remember { mutableStateOf("") }
+        var showText by remember { mutableStateOf(false) }
         val title = when (mode) {
             "screen" -> "Set Screen Lock PIN"
             "app" -> "Set App Lock PIN"
@@ -397,13 +471,31 @@ fun UnlockSecuritySubPage() {
             containerColor = GraphiteElevated,
             title = { Text(title, color = AlabasterBone) },
             text = {
-                OutlinedTextField(
-                    value = secret,
-                    onValueChange = { secret = it },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    label = { Text(if (mode == "pass") "Spoken passphrase" else "Digits only (4+ digits)") },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (mode == "pass") {
+                        Text(
+                            text = "Think of it like a spoken password: Jarvis asks you to say this phrase before typing your Screen Lock PIN.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedAsh,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = secret,
+                        onValueChange = { secret = it },
+                        singleLine = true,
+                        visualTransformation = if (showText) {
+                            androidx.compose.ui.text.input.VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        label = { Text(if (mode == "pass") "Spoken passphrase" else "Digits only (4+ digits)") },
+                        trailingIcon = {
+                            TextButton(onClick = { showText = !showText }) {
+                                Text(if (showText) "Hide" else "Show", color = BurnishedAmber, fontSize = 12.sp)
+                            }
+                        },
+                    )
+                }
             },
             confirmButton = {
                 TextButton(

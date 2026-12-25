@@ -22,30 +22,21 @@ class VoiceStateMachineTest {
         assertEquals(VoicePipelineState.IDLE_WAKE_LISTENING, t1.nextState)
         assertTrue(t1.effects.contains(VoiceEffect.StartWakeWord))
 
-        // 2. Wake detected (pause after "Jarvis")
+        // 2. Wake detected -> releases mic, short chime, starts STT immediately (zero greeting lag)
         val t2 = sm.reduce(
             current = t1.nextState,
             event = VoiceEvent.WakeDetected("JARVIS", continuedSpeech = false),
             hasPermission = true,
             wakeWordEnabled = true,
         )
-        assertEquals(VoicePipelineState.WAKE_DETECTED, t2.nextState)
+        assertEquals(VoicePipelineState.LISTENING, t2.nextState)
         assertTrue(t2.effects.contains(VoiceEffect.StopWakeWord))
-        assertTrue(t2.effects.contains(VoiceEffect.PlayChime(shortMode = false)))
-        assertTrue(t2.effects.any { it is VoiceEffect.SpeakWakeAck })
-        assertFalse(t2.effects.any { it is VoiceEffect.StartStt })
+        assertTrue(t2.effects.contains(VoiceEffect.PlayChime(shortMode = true)))
+        assertTrue(t2.effects.contains(VoiceEffect.StartStt(isFollowUp = false)))
         assertFalse(t2.effects.contains(VoiceEffect.StartWakeWord))
 
-        // 3. Ack finishes -> start STT (wake word still stopped)
-        val t3 = sm.reduce(
-            current = t2.nextState,
-            event = VoiceEvent.WakeAckFinished,
-            hasPermission = true,
-            wakeWordEnabled = true,
-        )
-        assertEquals(VoicePipelineState.LISTENING, t3.nextState)
-        assertTrue(t3.effects.contains(VoiceEffect.StopWakeWord))
-        assertTrue(t3.effects.contains(VoiceEffect.StartStt(isFollowUp = false)))
+        // 3. Final speech -> backend call (wake word still stopped)
+        val t3 = t2
 
         // 4. Final speech -> backend call
         val t4 = sm.reduce(

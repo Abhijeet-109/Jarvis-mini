@@ -780,7 +780,16 @@ private fun StatusHeaderCard(state: AssistantState) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         StatusPill(label = "Listening", value = if (state.alwaysListeningEnabled) "On" else "Off", active = state.alwaysListeningEnabled)
-        StatusPill(label = "Backend", value = if (state.backendConfigured && !state.backendOffline) "Ready" else "Check", active = state.backendConfigured && !state.backendOffline)
+        StatusPill(
+            label = "Backend",
+            value = when {
+                state.backendOffline -> "Offline"
+                state.backendStatusLabel.startsWith("Connected") -> "Online"
+                state.backendConfigured -> "Standby"
+                else -> "Unset"
+            },
+            active = !state.backendOffline && state.backendStatusLabel.startsWith("Connected"),
+        )
         StatusPill(label = "Voice", value = if (state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet) "Cartesia" else "Offline", active = state.cartesiaPrimaryKeySet || state.cartesiaBackupKeySet)
     }
 }

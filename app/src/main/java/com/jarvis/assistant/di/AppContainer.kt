@@ -67,9 +67,14 @@ class AppContainer(
     } else {
         piperTtsEngine
     },
-    val phoneToolExecutor: PhoneToolExecutor? = context?.let { AndroidPhoneToolExecutor(it) },
     val blockedAppsStore: BlockedAppsStore? = context?.let { BlockedAppsStore(it) },
     val favoritesStore: FavoritesStore? = context?.let { FavoritesStore(it) },
+    val phoneToolExecutor: PhoneToolExecutor? = context?.let { ctx ->
+        AndroidPhoneToolExecutor(
+            context = ctx,
+            isPackageBlocked = { pkg -> blockedAppsStore?.isBlocked(pkg) == true },
+        )
+    },
     val contactsLoader: LocalContactsLoader? = context?.let { LocalContactsLoader(it) },
     val utilityActionExecutor: UtilityActionExecutor? = context?.let { UtilityActionExecutor(it) },
     val headsetAndRideManager: HeadsetAndRideModeManager? = context?.let { HeadsetAndRideModeManager(it) },
@@ -91,9 +96,9 @@ class AppContainer(
     val appVersionLabel: String = context?.let { ctx ->
         runCatching {
             val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-            "v${pi.versionName} (${pi.longVersionCode})"
-        }.getOrDefault("v3.0.0.0 (3)")
-    } ?: "v3.0.0.0 (3)"
+            "v${pi.versionName}"
+        }.getOrDefault("v4.1.2.8")
+    } ?: "v4.1.2.8"
 
     val customReminderEngine: CustomReminderEngine? = context?.let { ctx ->
         CustomReminderEngine(
