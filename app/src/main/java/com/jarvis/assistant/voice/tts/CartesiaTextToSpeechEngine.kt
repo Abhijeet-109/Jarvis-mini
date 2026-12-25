@@ -184,8 +184,11 @@ class CartesiaTextToSpeechEngine(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeJob: Job? = null
+    @Volatile
     private var activeTrack: AudioTrack? = null
+    @Volatile
     private var activeEnhancer: LoudnessEnhancer? = null
+    private val utteranceGen = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile
     private var currentBoost: Float = boostPrefs?.loadBoost() ?: VoiceBoostMath.DEFAULT_BOOST
 
@@ -246,6 +249,7 @@ class CartesiaTextToSpeechEngine(
         onDone: () -> Unit,
     ) {
         stop()
+        val myGen = utteranceGen.incrementAndGet()
         _isSpeaking.value = true
         activeJob = scope.launch {
             val prepared = if (useAlarmStream) {
@@ -259,9 +263,11 @@ class CartesiaTextToSpeechEngine(
                 useAlarmStream = useAlarmStream,
                 alreadyNormalized = useAlarmStream,
             )
-            _liveAmplitude.value = 0f
-            _isSpeaking.value = false
-            onDone()
+            if (utteranceGen.get() == myGen) {
+                _liveAmplitude.value = 0f
+                _isSpeaking.value = false
+                onDone()
+            }
         }
     }
 
@@ -273,6 +279,7 @@ class CartesiaTextToSpeechEngine(
         }
 
         stop()
+        val myGen = utteranceGen.incrementAndGet()
 
         // 1. Bundled Cartesia voice pack (instant, offline, zero credit spend)
         val packPcm = voicePack?.resolvePcmForText(cleaned)
@@ -281,9 +288,11 @@ class CartesiaTextToSpeechEngine(
             _isSpeaking.value = true
             activeJob = scope.launch {
                 playPcmWithAmplitude(packPcm, onFirstAudioWritten = null, alreadyNormalized = true)
-                _liveAmplitude.value = 0f
-                _isSpeaking.value = false
-                onDone()
+                if (utteranceGen.get() == myGen) {
+                    _liveAmplitude.value = 0f
+                    _isSpeaking.value = false
+                    onDone()
+                }
             }
             return
         }
@@ -295,9 +304,11 @@ class CartesiaTextToSpeechEngine(
             _isSpeaking.value = true
             activeJob = scope.launch {
                 playPcmWithAmplitude(cachedReplyPcm, onFirstAudioWritten = null, alreadyNormalized = true)
-                _liveAmplitude.value = 0f
-                _isSpeaking.value = false
-                onDone()
+                if (utteranceGen.get() == myGen) {
+                    _liveAmplitude.value = 0f
+                    _isSpeaking.value = false
+                    onDone()
+                }
             }
             return
         }
@@ -321,6 +332,7 @@ class CartesiaTextToSpeechEngine(
                 fetcher = fetcher,
                 volume = cartesiaVol,
             )
+            if (utteranceGen.get() != myGen) return@launch
             _activeSourceLabel.value = outcome.source.label
 
             if (outcome.pcmBytes == null) {
@@ -334,9 +346,11 @@ class CartesiaTextToSpeechEngine(
             // Save every live Cartesia reply for future offline/instant reuse.
             replyCache?.put(cleaned, outcome.pcmBytes)
             playPcmWithAmplitude(outcome.pcmBytes, onFirstAudioWritten = null)
-            _liveAmplitude.value = 0f
-            _isSpeaking.value = false
-            onDone()
+            if (utteranceGen.get() == myGen) {
+                _liveAmplitude.value = 0f
+                _isSpeaking.value = false
+                onDone()
+            }
         }
     }
 
@@ -359,6 +373,7 @@ class CartesiaTextToSpeechEngine(
     override fun previewVoice(voiceId: String) = fallback.previewVoice(voiceId)
 
     override fun stop() {
+        utteranceGen.incrementAndGet()
         activeJob?.cancel()
         activeJob = null
         val enh = activeEnhancer

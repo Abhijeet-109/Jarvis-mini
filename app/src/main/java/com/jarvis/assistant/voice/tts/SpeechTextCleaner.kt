@@ -23,6 +23,8 @@ object SpeechTextCleaner {
     private val endsWithPauseRegex = Regex("""[.!?:;]$""")
     private val whitespaceRegex = Regex("""[ \t]{2,}""")
     private val multiPeriodRegex = Regex("""\.{2,}""")
+    private val jarvisAcronymRegex = Regex("""\bJ\s*\.\s*A\s*\.\s*R\s*\.\s*V\s*\.\s*I\s*\.\s*S\.?(?=\s|$|[,.!?':;])""", RegexOption.IGNORE_CASE)
+    private val gpayRegex = Regex("""\bG\s*Pay\b""", RegexOption.IGNORE_CASE)
 
     /**
      * Converts markdown/list formatting and `yyyy-MM-dd HH:mm` timestamps
@@ -58,6 +60,8 @@ object SpeechTextCleaner {
             .replace(markdownLinkRegex, "$1")
             .replace("`", "")
             .replace(boldItalicRegex, "")
+            .replace(jarvisAcronymRegex, "Jarvis")
+            .replace(gpayRegex, "Google Pay")
             .replace(whitespaceRegex, " ")
             .trim()
 

@@ -249,6 +249,8 @@ class SherpaOnnxWakeWordEngine(
 
     override fun updateSensitivity(sensitivity: Float) {
         val clamped = sensitivity.coerceIn(0f, 1f)
+        // Stop & join worker thread before releasing native spotter (prevents ONNX use-after-free).
+        stop()
         synchronized(stateLock) {
             activeSensitivity = clamped
             runCatching { spotter?.release() }

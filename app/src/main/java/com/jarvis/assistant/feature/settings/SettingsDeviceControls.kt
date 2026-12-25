@@ -16,14 +16,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,10 +37,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,9 +70,15 @@ import com.jarvis.assistant.ui.theme.ObsidianCanvas
 @Composable
 fun BlockedAppsSubPage() {
     val context = LocalContext.current
-    val store = remember { BlockedAppsStore(context) }
+    val store = remember(context) { BlockedAppsStore(context) }
     var search by remember { mutableStateOf("") }
-    var apps by remember { mutableStateOf(store.listInstalledApps()) }
+    var apps by remember { mutableStateOf<List<com.jarvis.assistant.brain.InstalledAppItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(store) {
+        apps = withContext(Dispatchers.IO) { store.listInstalledApps() }
+        isLoading = false
+    }
 
     val filtered = remember(apps, search) {
         val q = search.trim().lowercase()
@@ -74,9 +87,12 @@ fun BlockedAppsSubPage() {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text(
-            text = "Toggle which apps J.A.R.V.I.S is allowed to open. Payment & banking apps start blocked by default.",
+            text = "Toggle which apps Jarvis is allowed to open. Payment & banking apps start blocked by default.",
             style = MaterialTheme.typography.bodySmall,
             color = MutedAsh,
         )
@@ -95,82 +111,104 @@ fun BlockedAppsSubPage() {
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(GraphiteElevated)
-                .border(1.dp, HairlineRule, RoundedCornerShape(16.dp)),
-        ) {
-            if (filtered.isEmpty()) {
-                Text(
-                    text = "No apps found.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MutedAsh,
-                    modifier = Modifier.padding(16.dp),
-                )
-            } else {
-                filtered.forEachIndexed { idx, app ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = app.label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = AlabasterBone,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (app.isPaymentOrBank) {
-                                    Text(
-                                        text = "PAY / BANK",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                        color = MutedSignalRed,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(MutedSignalRed.copy(alpha = 0.14f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                            Text(
-                                text = if (app.isAllowed) "Allowed" else "Blocked",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (app.isAllowed) MutedSage else MutedAsh,
-                            )
-                        }
-                        Switch(
-                            checked = app.isAllowed,
-                            onCheckedChange = { allowed ->
+        if (isLoading) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = BurnishedAmber, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(GraphiteElevated)
+                    .border(1.dp, HairlineRule, RoundedCornerShape(16.dp)),
+            ) {
+                if (filtered.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No apps found.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedAsh,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                } else {
+                    items(items = filtered, key = { it.packageName }) { app ->
+                        BlockedAppRow(
+                            app = app,
+                            onToggle = { allowed ->
                                 store.setAppAllowed(app.packageName, allowed)
                                 apps = apps.map {
                                     if (it.packageName == app.packageName) it.copy(isAllowed = allowed) else it
                                 }
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = ObsidianCanvas,
-                                checkedTrackColor = BurnishedAmber,
-                                uncheckedThumbColor = MutedAsh,
-                                uncheckedTrackColor = ObsidianCanvas,
-                                uncheckedBorderColor = HairlineRule,
-                            ),
                         )
-                    }
-                    if (idx < filtered.lastIndex) {
-                        HorizontalDivider(color = HairlineRule, thickness = 0.8.dp)
+                        HorizontalDivider(color = HairlineRule, thickness = 0.6.dp)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BlockedAppRow(
+    app: com.jarvis.assistant.brain.InstalledAppItem,
+    onToggle: (Boolean) -> Unit,
+) {
+    val switchColors = SwitchDefaults.colors(
+        checkedThumbColor = ObsidianCanvas,
+        checkedTrackColor = BurnishedAmber,
+        uncheckedThumbColor = MutedAsh,
+        uncheckedTrackColor = ObsidianCanvas,
+        uncheckedBorderColor = HairlineRule,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = app.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AlabasterBone,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (app.isPaymentOrBank) {
+                    Text(
+                        text = "PAY / BANK",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        color = MutedSignalRed,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MutedSignalRed.copy(alpha = 0.14f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            Text(
+                text = if (app.isAllowed) "Allowed" else "Blocked",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (app.isAllowed) MutedSage else MutedAsh,
+            )
+        }
+        Switch(
+            checked = app.isAllowed,
+            onCheckedChange = onToggle,
+            colors = switchColors,
+        )
     }
 }
 

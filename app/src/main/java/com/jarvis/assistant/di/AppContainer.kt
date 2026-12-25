@@ -69,6 +69,9 @@ class AppContainer(
     },
     val blockedAppsStore: BlockedAppsStore? = context?.let { BlockedAppsStore(it) },
     val favoritesStore: FavoritesStore? = context?.let { FavoritesStore(it) },
+    val unlockSecretStore: com.jarvis.assistant.control.UnlockSecretStore? = context?.let {
+        com.jarvis.assistant.control.UnlockSecretStore(it)
+    },
     val phoneToolExecutor: PhoneToolExecutor? = context?.let { ctx ->
         AndroidPhoneToolExecutor(
             context = ctx,
@@ -162,6 +165,12 @@ class AppContainer(
             fallbackTtsEngine = piperTtsEngine,
             historyRepository = historyRepository,
             isDeviceLockedProvider = { keyguardManager?.isKeyguardLocked == true },
+            unlockSecretStore = unlockSecretStore,
+            onLaunchUnlock = context?.let { ctx ->
+                { pin, cb ->
+                    com.jarvis.assistant.control.UnlockWakeActivity.launch(ctx, pin, cb)
+                }
+            },
         )
     }
 

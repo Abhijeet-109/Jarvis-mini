@@ -90,13 +90,18 @@ class VoiceCoordinator(
     private val isDeviceLockedProvider: () -> Boolean = { false },
     private val postTtsGuardDelayMs: Long = POST_TTS_ECHO_GUARD_MS,
     private val postWakeAckDelayMs: Long = POST_WAKE_ACK_GUARD_MS,
+    private val unlockSecretStore: com.jarvis.assistant.control.UnlockSecretStore? = null,
+    private val onLaunchUnlock: ((pin: String?, onResult: (Boolean, String) -> Unit) -> Unit)? = null,
 ) {
     private val stateMachine = VoiceStateMachine()
     private val offlineEngine = OfflineCommandEngine()
     private val policyGate = com.jarvis.assistant.brain.PolicyGate(
         extraBlockedPackages = { blockedAppsStore?.loadBlockedPackages().orEmpty() },
     )
+    private var pendingUnlockPassphrase: Boolean = false
+    private var unlockFailedAttempts: Int = 0
     private var pendingCallContact: LocalContact? = null
+    private var pendingCallExpiresAtMs: Long = 0L
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     private val initialSensitivity = wakeWordPrefs?.loadSensitivity()
@@ -155,6 +160,12 @@ class VoiceCoordinator(
         onHapticPulse = haptic
         onRequestOverlayPermission = requestOverlay
         onVibrateAlert = vibrate
+    }
+
+    fun unbindDeviceCallbacks() {
+        onHapticPulse = null
+        onRequestOverlayPermission = null
+        onVibrateAlert = null
     }
 
     init {
@@ -1021,17 +1032,17 @@ class VoiceCoordinator(
                     audioLevel = 0f,
                     liveTranscript = "",
                     lastCommandEcho = lastQuery,
-                    processingHint = "Sending to Mini Jarvis...",
+                    processingHint = "Processing...",
                     noticeBanner = null,
                 )
                 VoicePipelineState.SPEAKING -> current.copy(
                     status = AssistantStatus.SPEAKING,
                     followUpActive = false,
-                    backendOffline = false,
-                    backendStatusLabel = if (event is VoiceEvent.BackendReply && event.tag == "setup needed") {
-                        "Token unset"
-                    } else {
-                        "Connected"
+                    backendOffline = if (event is VoiceEvent.BackendReply && event.tag.startsWith("n8n")) false else current.backendOffline,
+                    backendStatusLabel = when {
+                        event is VoiceEvent.BackendReply && event.tag == "setup needed" -> "Token unset"
+                        event is VoiceEvent.BackendReply && event.tag.startsWith("n8n") -> "Connected"
+                        else -> current.backendStatusLabel
                     },
                 )
             }
@@ -1128,19 +1139,21 @@ class VoiceCoordinator(
             }
             is VoiceEffect.RecordReply -> {
                 val ts = LocalTime.now().format(timeFormatter)
+                // Never persist spoken unlock passphrases in plaintext Room history.
+                val safeQuery = if (effect.tag == "local · security" || effect.tag == "local · unlock") "Unlock request" else effect.query
                 val repo = historyRepository
                 if (repo != null) {
                     scope.launch {
                         repo.addEntry(
                             timestamp = ts,
-                            userQuery = effect.query,
+                            userQuery = safeQuery,
                             assistantReply = effect.reply,
                             sourceTag = effect.tag,
                         )
                     }
                     _uiState.update {
                         it.copy(
-                            lastCommandEcho = effect.query,
+                            lastCommandEcho = safeQuery,
                             lastResponse = effect.reply,
                             lastResponseTitle = effect.title,
                             lastResponseTag = effect.tag,
@@ -1151,13 +1164,13 @@ class VoiceCoordinator(
                         id = "entry-${nextEntryNumber++}",
                         dayGroup = "TODAY",
                         timestamp = ts,
-                        userQuery = effect.query,
+                        userQuery = safeQuery,
                         assistantReply = effect.reply,
                         sourceTag = effect.tag,
                     )
                     _uiState.update {
                         it.copy(
-                            lastCommandEcho = effect.query,
+                            lastCommandEcho = safeQuery,
                             lastResponse = effect.reply,
                             lastResponseTitle = effect.title,
                             lastResponseTag = effect.tag,
@@ -1330,11 +1343,44 @@ class VoiceCoordinator(
     private fun sendToBackendInternal(text: String) {
         val lower = text.trim().lowercase()
 
-        // 0. Handle voice confirmation for a pending local contact call ("Shall I call <Name>?").
+        // 0a. Handle pending unlock passphrase verification (never persisted to history/logs).
+        if (pendingUnlockPassphrase) {
+            pendingUnlockPassphrase = false
+            lastQuery = ""
+            val store = unlockSecretStore
+            if (lower in setOf("cancel", "stop", "never mind")) {
+                dispatch(VoiceEvent.BackendReply("Unlock cancelled, sir.", "Unlock", "local · cancelled"))
+                return
+            }
+            if (store != null && store.verifyPassphrase(text)) {
+                startRealVoiceUnlock(store.readPin())
+            } else {
+                unlockFailedAttempts++
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = if (unlockFailedAttempts >= 2) {
+                            "Wrong passphrase twice. Voice unlock is paused until you unlock manually, sir."
+                        } else {
+                            "That passphrase didn't match, sir."
+                        },
+                        title = "Unlock Failed",
+                        tag = "local · security",
+                    ),
+                )
+            }
+            return
+        }
+
+        // 0. Handle voice confirmation for a pending local contact call (expires after 20 s).
+        if (pendingCallContact != null && System.currentTimeMillis() > pendingCallExpiresAtMs) {
+            pendingCallContact = null
+            pendingCallExpiresAtMs = 0L
+        }
         pendingCallContact?.let { contact ->
             when {
                 lower in setOf("yes", "yes please", "yeah", "call", "go ahead", "confirm", "sure", "yep") -> {
                     pendingCallContact = null
+                    pendingCallExpiresAtMs = 0L
                     val util = utilityActionExecutor
                     val res = util?.placeConfirmedCall(contact.phoneNumber)
                     val ok = res?.succeeded == true
@@ -1469,6 +1515,7 @@ class VoiceCoordinator(
                             return
                         }
                         pendingCallContact = match.contact
+                        pendingCallExpiresAtMs = System.currentTimeMillis() + 20_000L
                         dispatch(
                             VoiceEvent.BackendReply(
                                 reply = "Shall I call ${match.contact.displayName}?",
@@ -1555,21 +1602,62 @@ class VoiceCoordinator(
             if (a11y == null) {
                 dispatch(
                     VoiceEvent.BackendReply(
-                        reply = "Enable J.A.R.V.I.S Accessibility Service in Settings → Unlock & Security PIN so I can enter your PIN, sir.",
+                        reply = "Please turn on Jarvis Accessibility Service in Settings first, sir.",
                         title = "Unlock Setup",
                         tag = "local · setup",
                     ),
                 )
                 return
             }
-            dispatch(
-                VoiceEvent.BackendReply(
-                    reply = "Accessibility is active, sir. Waking the keypad now.",
-                    title = "Unlock Screen",
-                    tag = "local · unlock",
-                ),
-            )
-            a11y.swipeUpToShowPinPad()
+            val store = unlockSecretStore
+            if (store == null || !store.enabled) {
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = "Please enable Voice Unlock in Settings first, sir.",
+                        title = "Unlock Setup",
+                        tag = "local · setup",
+                    ),
+                )
+                return
+            }
+            if (!isDeviceLockedProvider()) {
+                unlockFailedAttempts = 0
+                dispatch(VoiceEvent.BackendReply("Your phone is already unlocked, sir.", "Unlock", "local · instant"))
+                return
+            }
+            if (unlockFailedAttempts >= 2) {
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = "Voice unlock is paused after two failed tries. Please unlock once manually, sir.",
+                        title = "Unlock Paused",
+                        tag = "local · security",
+                    ),
+                )
+                return
+            }
+            val savedPin = store.readPin()
+            if (savedPin.isNullOrBlank()) {
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = "Save your Screen Lock PIN in Settings first, sir.",
+                        title = "Unlock Setup",
+                        tag = "local · setup",
+                    ),
+                )
+                return
+            }
+            if (store.hasPassphrase) {
+                pendingUnlockPassphrase = true
+                dispatch(
+                    VoiceEvent.BackendReply(
+                        reply = "Please say your unlock passphrase, sir.",
+                        title = "Voice Passphrase",
+                        tag = "local · security",
+                    ),
+                )
+                return
+            }
+            startRealVoiceUnlock(savedPin)
             return
         }
 
@@ -1651,6 +1739,37 @@ class VoiceCoordinator(
                         speakTransientWarning(LockedScreenSpeechGuard.NETWORK_UNREACHABLE_SPEECH)
                     }
                 }
+            }
+        }
+    }
+
+    private fun startRealVoiceUnlock(pin: String?) {
+        val launcher = onLaunchUnlock
+        if (launcher == null) {
+            dispatch(
+                VoiceEvent.BackendReply(
+                    reply = "Unlock launcher is unavailable right now, sir.",
+                    title = "Unlock",
+                    tag = "local · error",
+                ),
+            )
+            return
+        }
+        dispatch(
+            VoiceEvent.BackendReply(
+                reply = "Unlocking now, sir.",
+                title = "Unlocking",
+                tag = "local · unlock",
+            ),
+        )
+        launcher(pin) { success, spoken ->
+            scope.launch {
+                if (success) {
+                    unlockFailedAttempts = 0
+                } else {
+                    unlockFailedAttempts++
+                }
+                speakReminderAlert(spoken, openFollowUp = false)
             }
         }
     }

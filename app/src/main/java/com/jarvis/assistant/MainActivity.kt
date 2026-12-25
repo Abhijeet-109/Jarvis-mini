@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -60,17 +61,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Allow Jarvis to appear and wake smoothly over the lock screen when opened from wake/notification.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
-            )
-        }
+        // Security: NEVER allow MainActivity (Settings, PINs, History) to show over the lock screen.
+        // Only UnlockWakeActivity (zero UI, auto-finishing) turns on the screen during voice unlock.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(0xFF0F0F11.toInt()),
             navigationBarStyle = SystemBarStyle.dark(0xFF0F0F11.toInt()),
@@ -204,6 +196,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::viewModel.isInitialized) {
+            val km = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
+            if (km?.isKeyguardLocked == true && viewModel.uiState.value.currentRoute != JarvisRoute.HOME) {
+                // Never leave sensitive Settings/PIN/Favorites screens exposed on lock transition.
+                viewModel.navigateTo(JarvisRoute.HOME)
+            }
             val granted = hasMicPermission()
             viewModel.onAppForegrounded(granted)
             // Resume foreground service ONLY from the visible Activity (Android 14+ rules).
@@ -255,6 +252,11 @@ class MainActivity : ComponentActivity() {
             viewModel.onAppBackgrounded()
         }
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        (application as? JarvisApp)?.appContainer?.voiceCoordinator?.unbindDeviceCallbacks()
+        super.onDestroy()
     }
 
     private fun hasMicPermission(): Boolean =

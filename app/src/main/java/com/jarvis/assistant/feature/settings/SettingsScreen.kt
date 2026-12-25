@@ -155,13 +155,24 @@ fun SettingsScreen(
             },
         )
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            when (subPage) {
+        if (subPage == SettingsSubPage.BLOCKED_APPS) {
+            // Dedicated LazyColumn outside verticalScroll eliminates all scroll & toggle lag.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                BlockedAppsSubPage()
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                when (subPage) {
                 SettingsSubPage.ROOT -> {
                     // Live 3-pill status header (Listening, Backend, Voice)
                     StatusHeaderCard(state = state)
@@ -551,11 +562,12 @@ fun SettingsScreen(
                 }
 
                 SettingsSubPage.FAVORITES -> FavoritesSubPage()
-                SettingsSubPage.BLOCKED_APPS -> BlockedAppsSubPage()
+                SettingsSubPage.BLOCKED_APPS -> Unit
                 SettingsSubPage.UNLOCK_PINS -> UnlockSecuritySubPage()
                 SettingsSubPage.SETUP -> SetupChecklistSubPage()
             }
             Spacer(modifier = Modifier.height(16.dp))
+            }
         }
     }
 

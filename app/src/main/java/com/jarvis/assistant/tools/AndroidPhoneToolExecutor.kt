@@ -196,7 +196,7 @@ class AndroidPhoneToolExecutor(
             val label = partial.loadLabel(pm).toString()
             return PhoneToolResult(
                 succeeded = false,
-                spokenReply = "$label is blocked in your J.A.R.V.I.S Settings, sir.",
+                spokenReply = "$label is blocked, sir.",
             )
         }
         val label = partial.loadLabel(pm).toString()

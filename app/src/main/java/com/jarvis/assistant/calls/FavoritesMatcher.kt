@@ -18,6 +18,25 @@ data class FavoriteAlias(
  */
 object FavoritesMatcher {
 
+    private val familyGroups: List<Set<String>> = listOf(
+        setOf("mom", "mum", "mummy", "mommy", "mama", "ma", "amma", "mother"),
+        setOf("dad", "daddy", "papa", "appa", "baba", "father"),
+        setOf("bro", "brother"),
+        setOf("sis", "sister"),
+    )
+
+    private fun stripPossessive(raw: String): String =
+        raw.trim().lowercase(Locale.ROOT)
+            .removePrefix("my ")
+            .removePrefix("the ")
+            .removePrefix("our ")
+            .trim()
+
+    private fun equivalentTerms(term: String): Set<String> {
+        val group = familyGroups.firstOrNull { term in it }
+        return group ?: setOf(term)
+    }
+
     fun normalizeNumber(raw: String): String =
         raw.filter { it.isDigit() || it == '+' }.removePrefix("+91").takeLast(10)
 
@@ -26,11 +45,12 @@ object FavoritesMatcher {
         contacts: List<LocalContact>,
         aliases: List<FavoriteAlias> = emptyList(),
     ): List<LocalContact> {
-        val q = query.trim().lowercase(Locale.ROOT)
+        val q = stripPossessive(query)
         if (q.isEmpty()) return emptyList()
+        val qTerms = equivalentTerms(q)
 
-        // 1. Pinned alias always wins first.
-        aliases.firstOrNull { it.alias.trim().lowercase(Locale.ROOT) == q }?.let { pinned ->
+        // 1. Pinned alias always wins first (honoring mom/mum, dad/papa equivalence).
+        aliases.firstOrNull { stripPossessive(it.alias) in qTerms }?.let { pinned ->
             contacts.firstOrNull { normalizeNumber(it.phoneNumber) == normalizeNumber(pinned.normalizedNumber) }
                 ?.let { return listOf(it) }
             return listOf(LocalContact(pinned.contactId, pinned.label, pinned.normalizedNumber, isFavorite = true))
@@ -46,15 +66,17 @@ object FavoritesMatcher {
 
         val exact = unique.filter {
             val full = it.displayName.trim().lowercase(Locale.ROOT)
-            val first = full.substringBefore(' ')
-            full == q || first == q
+            val first = full.substringBefore(' ').filter { ch -> ch.isLetterOrDigit() }
+            full in qTerms || first in qTerms
         }.sortedByDescending { it.isFavorite }
 
         if (exact.isNotEmpty()) return exact
         if (shortName) {
             // Hard rule: short names (<= 4 chars, e.g. "mom") never fuzzy-match ("Tom").
-            return unique.filter { it.displayName.lowercase(Locale.ROOT).startsWith("$q ") }
-                .sortedByDescending { it.isFavorite }
+            return unique.filter { c ->
+                val lower = c.displayName.lowercase(Locale.ROOT)
+                qTerms.any { term -> lower.startsWith("$term ") }
+            }.sortedByDescending { it.isFavorite }
         }
 
         val prefix = unique.filter {

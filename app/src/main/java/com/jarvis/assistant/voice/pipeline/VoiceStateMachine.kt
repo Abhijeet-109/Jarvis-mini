@@ -237,14 +237,15 @@ class VoiceStateMachine(
                         ),
                     )
                 } else {
-                    // Instant wake flow: release KWS -> short chime -> start STT immediately (no slow HTTP greeting block).
+                    // Standard wake flow: release KWS -> chime + cached butler greeting -> STT.
+                    // One-breath "Jarvis, <command>" (continuedSpeech=true) still jumps straight to STT.
                     VoiceTransition(
-                        VoicePipelineState.LISTENING,
+                        VoicePipelineState.WAKE_DETECTED,
                         listOf(
                             VoiceEffect.StopWakeWord,
                             VoiceEffect.CancelFollowUpTimer,
-                            VoiceEffect.PlayChime(shortMode = true),
-                            VoiceEffect.StartStt(isFollowUp = false),
+                            VoiceEffect.PlayChime(shortMode = false),
+                            VoiceEffect.SpeakWakeAck(wakeAckProvider()),
                         ),
                     )
                 }

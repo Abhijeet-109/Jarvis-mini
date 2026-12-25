@@ -81,6 +81,16 @@ class UnlockSecretStore(context: Context) {
         prefs.edit().putString(KEY_APP_PIN_IV, iv).putString(KEY_APP_PIN_ENC, enc).apply()
     }
 
+    fun readAppLockPin(): String? = runCatching {
+        val ivB64 = prefs.getString(KEY_APP_PIN_IV, null) ?: return null
+        val encB64 = prefs.getString(KEY_APP_PIN_ENC, null) ?: return null
+        val iv = Base64.decode(ivB64, Base64.NO_WRAP)
+        val enc = Base64.decode(encB64, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(AES_MODE)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        String(cipher.doFinal(enc), Charsets.UTF_8)
+    }.getOrNull()
+
     fun clearScreenPin() {
         prefs.edit().remove(KEY_PIN_IV).remove(KEY_PIN_ENC).apply()
     }

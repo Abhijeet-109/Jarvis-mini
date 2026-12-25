@@ -180,8 +180,8 @@ class OfflineCommandEngine(
             return done(OfflineIntent.FIND_PHONE, 0.98f, RouteTarget.LOCAL_ACTION, t0, target = norm)
         }
 
-        // 8. Call contact rule (never guesses a missing name; resolves local aliases).
-        Regex("""^(?:call|phone|ring|dial)\s+(.+)$""").matchEntire(norm)?.let { m ->
+        // 8. Call contact rule (never guesses a missing name; strips possessives like "my mom").
+        Regex("""^(?:call|phone|ring|dial)\s+(?:my\s+|the\s+|our\s+)?(.+)$""").matchEntire(norm)?.let { m ->
             val rawTarget = m.groupValues[1].trim()
             val resolvedName = aliasResolver(rawTarget) ?: rawTarget
             return if (resolvedName.length in 2..40) {

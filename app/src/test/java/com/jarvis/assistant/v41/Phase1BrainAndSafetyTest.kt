@@ -106,5 +106,16 @@ class Phase1BrainAndSafetyTest {
         val aliases = listOf(FavoriteAlias("mom", "2", "9999911111", "Mom 1"))
         val pinned = FavoritesMatcher.rankMatches("mom", contacts, aliases)
         assertEquals("Mom 1", pinned.first().displayName)
+
+        // Indian English / STT spelling equivalence ("mum" & "my mom" match pinned "mom", still never "Tom")
+        val mumMatches = FavoritesMatcher.rankMatches("my mum", contacts, aliases)
+        assertEquals("Mom 1", mumMatches.first().displayName)
+        assertFalse(FavoritesMatcher.rankMatches("mum", contacts).any { it.displayName == "Tom" })
+    }
+
+    @Test
+    fun `speech cleaner normalizes dotted JARVIS acronym and GPay`() {
+        val cleaned = com.jarvis.assistant.voice.tts.SpeechTextCleaner.cleanForSpeech("GPay is blocked in your J.A.R.V.I.S Settings, sir.")
+        assertEquals("Google Pay is blocked in your Jarvis Settings, sir.", cleaned)
     }
 }

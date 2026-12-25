@@ -3,6 +3,7 @@ package com.jarvis.assistant.diagnostics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 data class DiagnosticCommandEntry(
     val timestampMs: Long,
@@ -29,8 +30,7 @@ object DiagnosticsLog {
             route = route,
             latencyMs = latencyMs,
         )
-        val updated = (listOf(item) + _entries.value).take(MAX_ENTRIES)
-        _entries.value = updated
+        _entries.update { current -> (listOf(item) + current).take(MAX_ENTRIES) }
     }
 
     fun clear() {

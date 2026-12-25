@@ -62,6 +62,7 @@ class HttpJarvisBackendClient : JarvisBackendClient {
                     requestMethod = "POST"
                     connectTimeout = 15_000
                     readTimeout = 120_000
+                    instanceFollowRedirects = false
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
@@ -75,7 +76,16 @@ class HttpJarvisBackendClient : JarvisBackendClient {
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val rawBody = stream?.use {
-                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+                    val buf = CharArray(4096)
+                    val sb = StringBuilder()
+                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { reader ->
+                        while (sb.length < 2 * 1024 * 1024) {
+                            val n = reader.read(buf)
+                            if (n <= 0) break
+                            sb.append(buf, 0, n)
+                        }
+                    }
+                    sb.toString()
                 }.orEmpty()
 
                 when {

@@ -1,38 +1,151 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>J.A.R.V.I.S Voice &amp; Intent Training Studio</title>
   <style>
-    :root { --bg:#0d0d0f; --card:#17171b; --line:#28282f; --amber:#d9a45b; --sage:#76b08c; --text:#ece9e2; --muted:#9a958d; --red:#c96363; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin:0; background:var(--bg); color:var(--text); padding:24px; max-width:960px; margin-inline:auto; }
-    h1 { font-size:22px; letter-spacing:.08em; margin:0 0 6px; }
-    p.sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
-    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-    label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
-    select, input { background:#0f0f12; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; }
-    button { border:1px solid var(--line); background:#202026; color:var(--text); border-radius:10px; padding:10px 16px; font-size:14px; cursor:pointer; }
-    button.primary { background:var(--amber); color:#0d0d0f; border-color:var(--amber); font-weight:600; }
-    button.rec { background:var(--red); color:#fff; border-color:var(--red); font-weight:600; }
-    button:disabled { opacity:.45; cursor:not-allowed; }
-    .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:#23232a; color:var(--sage); }
-    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
-    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
-    th { color:var(--muted); font-weight:500; }
-    audio { height:28px; }
+    :root {
+      --bg: #0d0d0f;
+      --card: #17171b;
+      --line: #28282f;
+      --amber: #d9a45b;
+      --sage: #76b08c;
+      --text: #ece9e2;
+      --muted: #9a958d;
+      --red: #c96363;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      max-width: 960px;
+      margin-inline: auto;
+    }
+
+    h1 {
+      font-size: 22px;
+      letter-spacing: .08em;
+      margin: 0 0 6px;
+    }
+
+    p.sub {
+      color: var(--muted);
+      margin: 0 0 20px;
+      font-size: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    select,
+    input {
+      background: #0f0f12;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: #202026;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--amber);
+      color: #0d0d0f;
+      border-color: var(--amber);
+      font-weight: 600;
+    }
+
+    button.rec {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+      font-weight: 600;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #23232a;
+      color: var(--sage);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    audio {
+      height: 28px;
+    }
   </style>
 </head>
+
 <body>
   <h1>J.A.R.V.I.S TRAINING STUDIO</h1>
-  <p class="sub">Record your own voice across <strong>low, normal, high, fast &amp; whispered</strong> notes for wake-word &amp; MiniLM intent fine-tuning. Everything stays 100% local in your browser.</p>
+  <p class="sub">Record your own voice across <strong>low, normal, high, fast &amp; whispered</strong> notes for
+    wake-word &amp; MiniLM intent fine-tuning. Everything stays 100% local in your browser.</p>
 
   <div class="card">
     <div class="row" style="margin-bottom:12px;">
       <div>
-        <label>Intent / Wake Phrase</label><br/>
+        <label>Intent / Wake Phrase</label><br />
         <select id="intent">
           <option value="wake_jarvis">wake_jarvis ("Jarvis")</option>
           <option value="wake_hey_jarvis">wake_hey_jarvis ("Hey Jarvis")</option>
@@ -49,7 +162,7 @@
         </select>
       </div>
       <div>
-        <label>Pitch / Style</label><br/>
+        <label>Pitch / Style</label><br />
         <select id="pitch">
           <option>normal</option>
           <option>low</option>
@@ -60,7 +173,7 @@
         </select>
       </div>
       <div style="flex:1; min-width:200px;">
-        <label>Transcript (editable)</label><br/>
+        <label>Transcript (editable)</label><br />
         <input id="transcript" style="width:100%" placeholder="e.g. Jarvis, turn on the torch" />
       </div>
     </div>
@@ -78,7 +191,15 @@
       <button id="clearBtn">Clear Session</button>
     </div>
     <table>
-      <thead><tr><th>#</th><th>Intent</th><th>Pitch</th><th>Transcript</th><th>Audio</th></tr></thead>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Intent</th>
+          <th>Pitch</th>
+          <th>Transcript</th>
+          <th>Audio</th>
+        </tr>
+      </thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -142,4 +263,5 @@
     document.getElementById('clearBtn').onclick = () => { samples = []; render(); };
   </script>
 </body>
+
 </html>
