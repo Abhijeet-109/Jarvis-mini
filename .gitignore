@@ -28,3 +28,27 @@ Thumbs.db
 # Logs & temporary files
 *.log
 *.tmp
+
+# Local secrets & Kaggle credentials (never commit)
+.env
+.env.*
+.kaggle/
+kaggle.json
+
+# Review / scratch / temporary folders
+.review/
+preview/
+app/New folder/
+app/logo/
+
+# Local large model binaries & llama.cpp / LiteRT-LM runtimes
+brain/test_model/
+brain/litertlm/
+brain/lora_adapter/
+brain/lora_adapter_export/
+brain/test_platform/llama/
+brain/test_platform/litert_home/
+brain/test_platform/.stitch/
+*.safetensors
+*.litertlm
+*.gguf

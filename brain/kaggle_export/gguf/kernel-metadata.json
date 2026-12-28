@@ -1,0 +1,17 @@
+{
+  "id": "bgmiaccountno5/jarvis-gguf-export",
+  "title": "Jarvis GGUF Export",
+  "code_file": "export_gguf.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "bgmiaccountno5/jarvis-gguf-tools",
+    "bgmiaccountno5/jarvis-gemma4-e2b-merged"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

@@ -1,0 +1,16 @@
+{
+  "id": "bgmiaccountno5/jarvis-hf-to-litertlm-once",
+  "title": "Jarvis hf-to-litertlm One Attempt",
+  "code_file": "run_convert.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "bgmiaccountno5/jarvis-gemma4-e2b-merged"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
