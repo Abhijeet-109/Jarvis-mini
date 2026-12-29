@@ -1,0 +1,20 @@
+{
+    "competition_sources":  [
+
+                            ],
+    "id":  "bgmiaccountno5/jarvis-v3-litert-lm-qwen25",
+    "enable_gpu":  false,
+    "kernel_type":  "script",
+    "kernel_sources":  [
+
+                       ],
+    "dataset_sources":  [
+                            "bgmiaccountno5/jarvis-v3-adapter-qwen25"
+                        ],
+    "enable_tpu":  false,
+    "is_private":  true,
+    "enable_internet":  true,
+    "language":  "python",
+    "title":  "Jarvis v3 LiteRT-LM Qwen25",
+    "code_file":  "run_adapter_convert.py"
+}

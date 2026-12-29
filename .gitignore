@@ -1,3 +1,4 @@
+
 # Gradle & Android build outputs
 .gradle/
 build/
@@ -48,7 +49,16 @@ brain/lora_adapter/
 brain/lora_adapter_export/
 brain/test_platform/llama/
 brain/test_platform/litert_home/
+brain/test_platform/litert_home_eval/
 brain/test_platform/.stitch/
+brain/data/
+brain/gemma4_model/
+brain/gemma4_ep2_*/
+brain/qwen25_model/
+brain/qwen3_model/
+brain/kaggle_train/*/out/
+__pycache__/
+*.pyc
 *.safetensors
 *.litertlm
 *.gguf

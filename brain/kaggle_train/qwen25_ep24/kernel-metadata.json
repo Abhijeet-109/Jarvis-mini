@@ -1,0 +1,17 @@
+{
+  "id": "bgmiaccountno5/jarvis-v3-train-qwen2-5-1-5b-ep2-4",
+  "title": "Jarvis v3 Train Qwen2.5 1.5B Ep2-4",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "bgmiaccountno5/jarvis-dataset-v3",
+    "bgmiaccountno5/jarvis-v3-adapter-qwen25"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

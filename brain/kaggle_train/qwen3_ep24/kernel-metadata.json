@@ -1,0 +1,17 @@
+{
+  "id": "abhijeetlahade109/jarvis-v3-train-qwen3-1-7b-ep2-4",
+  "title": "Jarvis v3 Train Qwen3 1.7B Ep2-4",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "abhijeetlahade109/jarvis-dataset-v3",
+    "abhijeetlahade109/jarvis-v3-adapter-qwen3-ep1"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

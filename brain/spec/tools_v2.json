@@ -1,0 +1,355 @@
+{
+  "version": "2.1",
+  "device": "RMX2151 (Realme 7, MT6785, 5.50 GiB RAM, 90Hz LCD, no NFC)",
+  "language_policy": "English only for commands; Hindi/Marathi/Hinglish MUST map to ignore with empty reply.",
+  "placeholders": ["{battery}", "{time}", "{date}", "{ram}", "{temp}", "{storage}", "{ip}", "{port}", "{wifi}", "{notifications}", "{count}", "{result}"],
+  "opposite_pairs": [
+    ["torch(on)", "torch(off)"],
+    ["set_display_mode(dark,on)", "set_display_mode(dark,off)"],
+    ["set_display_mode(rotation,on)", "set_display_mode(rotation,off)"],
+    ["set_display_mode(night_light,on)", "set_display_mode(night_light,off)"],
+    ["set_auto_brightness(on)", "set_auto_brightness(off)"],
+    ["set_stay_awake(on)", "set_stay_awake(off)"],
+    ["set_dnd(on)", "set_dnd(off)"],
+    ["set_speaker(on)", "set_speaker(off)"],
+    ["set_mute(on,media)", "set_mute(off,media)"],
+    ["set_connectivity(wifi,on)", "set_connectivity(wifi,off)"],
+    ["set_connectivity(data,on)", "set_connectivity(data,off)"],
+    ["set_connectivity(airplane,on)", "set_connectivity(airplane,off)"],
+    ["set_connectivity(hotspot,on)", "set_connectivity(hotspot,off)"],
+    ["set_connectivity(bluetooth,on)", "set_connectivity(bluetooth,off)"],
+    ["set_connectivity(location,on)", "set_connectivity(location,off)"],
+    ["set_connectivity(battery_saver,on)", "set_connectivity(battery_saver,off)"],
+    ["show_numbers(on)", "show_numbers(off)"],
+    ["record_screen(on)", "record_screen(off)"],
+    ["record_video(start)", "record_video(stop)"],
+    ["lock_phone", "unlock_phone"],
+    ["zoom(in)", "zoom(out)"],
+    ["scroll(up)", "scroll(down)"]
+  ],
+  "tools": {
+    "lock_phone": { "args": [], "level": "B", "confirm": false },
+    "unlock_phone": { "args": [], "level": "B", "confirm": true },
+    "emergency_photo": { "args": [], "level": "B", "confirm": false, "urgent": true },
+    "power_menu": { "args": [], "level": "B", "confirm": false },
+    "reboot_device": { "args": [{ "name": "mode", "enum": ["normal", "recovery", "bootloader"] }], "level": "R", "confirm": true },
+    "take_screenshot": { "args": [], "level": "B", "confirm": false },
+    "record_screen": { "args": [{ "name": "state", "enum": ["on", "off"] }], "level": "B", "confirm": false },
+    "set_brightness": { "args": [{ "name": "percent", "type": "int", "min": 0, "max": 100 }], "level": "A", "confirm": false },
+    "adjust_brightness": { "args": [{ "name": "delta", "type": "signed_int", "min": -100, "max": 100 }], "level": "A", "confirm": false },
+    "set_auto_brightness": { "args": [{ "name": "state", "enum": ["on", "off"] }], "level": "A", "confirm": false },
+    "set_refresh_rate": { "args": [{ "name": "hz", "enum": ["60", "90", "auto"] }], "level": "C/R", "confirm": false },
+    "set_screen_timeout": { "args": [{ "name": "seconds", "type": "int", "min": 15, "max": 1800 }], "level": "A", "confirm": false },
+    "set_stay_awake": { "args": [{ "name": "state", "enum": ["on", "off"] }], "level": "C/R", "confirm": false },
+    "set_display_mode": {
+      "args": [
+        { "name": "feature", "enum": ["dark", "rotation", "night_light"] },
+        { "name": "state", "enum": ["on", "off"] }
+      ],
+      "level": "A/C",
+      "confirm": false
+    },
+
+    "tap": { "args": [{ "name": "target", "type": "str" }], "level": "B", "confirm": false },
+    "long_press": { "args": [{ "name": "target", "type": "str" }], "level": "B", "confirm": false },
+    "scroll": { "args": [{ "name": "dir", "enum": ["up", "down", "left", "right", "top", "bottom"] }], "level": "B", "confirm": false },
+    "zoom": { "args": [{ "name": "dir", "enum": ["in", "out"] }], "level": "B", "confirm": false },
+    "show_numbers": { "args": [{ "name": "state", "enum": ["on", "off"] }], "level": "B", "confirm": false },
+    "read_screen": { "args": [{ "name": "mode", "enum": ["summary", "all", "focused"] }], "level": "B", "confirm": false },
+    "nav_action": { "args": [{ "name": "action", "enum": ["back", "home", "recents", "notifications", "quick_settings"] }], "level": "B", "confirm": false },
+    "close_app": { "args": [{ "name": "name", "type": "str" }], "level": "B/C", "confirm": false },
+    "type_text": { "args": [{ "name": "text", "type": "str" }], "level": "B", "confirm": false },
+    "clipboard_action": { "args": [{ "name": "action", "enum": ["select_all", "copy", "paste", "read", "save", "undo", "redo"] }], "level": "A/B", "confirm": false },
+    "open_app": { "args": [{ "name": "name", "type": "str" }], "level": "A", "confirm": false },
+    "lock_app": {
+      "args": [
+        { "name": "name", "type": "str" },
+        { "name": "state", "enum": ["on", "off"] }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+
+    "torch": { "args": [{ "name": "state", "enum": ["on", "off", "blink", "sos"] }], "level": "A", "confirm": false },
+    "set_volume": {
+      "args": [
+        { "name": "percent", "type": "int", "min": 0, "max": 100 },
+        { "name": "stream", "enum": ["media", "ring", "alarm", "call"], "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "adjust_volume": {
+      "args": [
+        { "name": "delta", "type": "signed_int", "min": -100, "max": 100 },
+        { "name": "stream", "enum": ["media", "ring", "alarm", "call"], "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "set_mute": {
+      "args": [
+        { "name": "state", "enum": ["on", "off"] },
+        { "name": "target", "enum": ["media", "mic"] }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "set_ringer": { "args": [{ "name": "mode", "enum": ["ring", "vibrate", "silent"] }], "level": "A", "confirm": false },
+    "set_dnd": { "args": [{ "name": "state", "enum": ["on", "off"] }], "level": "A", "confirm": false },
+    "set_speaker": { "args": [{ "name": "state", "enum": ["on", "off"] }], "level": "A", "confirm": false },
+    "call_contact": {
+      "args": [
+        { "name": "name", "type": "str" },
+        { "name": "speaker", "enum": ["true", "false"] },
+        { "name": "app", "enum": ["phone", "whatsapp"], "optional": true }
+      ],
+      "level": "A/B",
+      "confirm": true
+    },
+    "call_action": { "args": [{ "name": "action", "enum": ["answer", "reject", "end", "redial", "hold"] }], "level": "A", "confirm": false },
+    "call_history": { "args": [{ "name": "filter", "enum": ["missed", "last", "today"] }], "level": "A", "confirm": false },
+    "find_phone": { "args": [], "level": "A", "confirm": false },
+
+    "send_message": {
+      "args": [
+        { "name": "app", "enum": ["sms", "whatsapp", "instagram", "email"] },
+        { "name": "name", "type": "str" },
+        { "name": "text", "type": "str" }
+      ],
+      "level": "A/B",
+      "confirm": true
+    },
+    "read_messages": {
+      "args": [
+        { "name": "app", "enum": ["sms", "whatsapp", "all"] },
+        { "name": "from", "type": "str", "optional": true }
+      ],
+      "level": "A/B",
+      "confirm": false
+    },
+    "read_notifications": { "args": [{ "name": "app", "type": "str", "optional": true }], "level": "A", "confirm": false },
+    "notification_action": {
+      "args": [
+        { "name": "action", "enum": ["reply", "dismiss", "open", "clear_all"] },
+        { "name": "target", "type": "str", "optional": true },
+        { "name": "text", "type": "str", "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+
+    "set_connectivity": {
+      "args": [
+        { "name": "radio", "enum": ["wifi", "data", "airplane", "hotspot", "bluetooth", "location", "battery_saver"] },
+        { "name": "state", "enum": ["on", "off"] }
+      ],
+      "level": "C",
+      "confirm": false
+    },
+    "connect_wifi": { "args": [{ "name": "ssid", "type": "str" }], "level": "C", "confirm": false },
+    "set_private_dns": { "args": [{ "name": "mode", "enum": ["off", "auto", "adblock", "custom"] }], "level": "C/R", "confirm": false },
+    "dev_control": {
+      "args": [
+        { "name": "feature", "enum": ["wireless_debug", "usb_debug", "animations", "show_taps", "gpu_overdraw", "stay_awake"] },
+        { "name": "state", "enum": ["on", "off", "toggle"] }
+      ],
+      "level": "C/R",
+      "confirm": false
+    },
+    "network_info": { "args": [{ "name": "query", "enum": ["ip", "adb_port", "wifi_name", "speed", "data_usage"] }], "level": "A/C", "confirm": false },
+    "qr_scan": { "args": [], "level": "A", "confirm": false },
+
+    "take_photo": {
+      "args": [
+        { "name": "lens", "enum": ["back", "front"] },
+        { "name": "mode", "enum": ["auto", "portrait", "bw", "zoom"], "optional": true }
+      ],
+      "level": "A/B",
+      "confirm": false
+    },
+    "record_video": { "args": [{ "name": "state", "enum": ["start", "stop"] }], "level": "A", "confirm": false },
+    "last_photo": {
+      "args": [
+        { "name": "action", "enum": ["show", "share"] },
+        { "name": "target", "type": "str", "optional": true }
+      ],
+      "level": "A/B",
+      "confirm": false
+    },
+    "media_control": { "args": [{ "name": "action", "enum": ["play", "pause", "resume", "next", "prev", "restart"] }], "level": "A", "confirm": false },
+    "play_media": {
+      "args": [
+        { "name": "query", "type": "str" },
+        { "name": "app", "type": "str", "optional": true }
+      ],
+      "level": "A/B",
+      "confirm": false,
+      "app_manual": true
+    },
+
+    "alarm_action": {
+      "args": [
+        { "name": "action", "enum": ["set", "cancel", "snooze", "list"] },
+        { "name": "value", "type": "str", "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "timer_action": {
+      "args": [
+        { "name": "action", "enum": ["set", "cancel", "pause", "check"] },
+        { "name": "value", "type": "str", "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "set_reminder": {
+      "args": [
+        { "name": "text", "type": "str" },
+        { "name": "when", "type": "str" }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "calendar_action": {
+      "args": [
+        { "name": "action", "enum": ["add", "read", "next"] },
+        { "name": "value", "type": "str", "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+    "note_action": {
+      "args": [
+        { "name": "action", "enum": ["add", "read", "search", "delete"] },
+        { "name": "text", "type": "str", "optional": true }
+      ],
+      "level": "DB",
+      "confirm": false
+    },
+    "memory_action": {
+      "args": [
+        { "name": "action", "enum": ["remember", "recall", "forget", "list"] },
+        { "name": "topic", "type": "str", "optional": true },
+        { "name": "fact", "type": "str", "optional": true }
+      ],
+      "level": "DB",
+      "confirm": false
+    },
+    "birthday_action": {
+      "args": [
+        { "name": "action", "enum": ["add", "upcoming", "wish"] },
+        { "name": "value", "type": "str", "optional": true }
+      ],
+      "level": "DB",
+      "confirm": false
+    },
+    "list_action": {
+      "args": [
+        { "name": "list", "enum": ["shopping", "todo", "ideas", "watch"] },
+        { "name": "action", "enum": ["add", "read", "check_off", "clear"] },
+        { "name": "item", "type": "str", "optional": true }
+      ],
+      "level": "DB",
+      "confirm": false
+    },
+    "expense_action": {
+      "args": [
+        { "name": "action", "enum": ["add", "summary"] },
+        { "name": "amount", "type": "str", "optional": true },
+        { "name": "category", "type": "str", "optional": true }
+      ],
+      "level": "DB",
+      "confirm": false
+    },
+    "utility_calc": {
+      "args": [
+        { "name": "type", "enum": ["math", "unit", "countdown", "time", "date"] },
+        { "name": "expr", "type": "str", "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    },
+
+    "navigate": {
+      "args": [
+        { "name": "place", "type": "str" },
+        { "name": "mode", "enum": ["bike", "drive", "transit", "walk", "stop", "eta"], "optional": true }
+      ],
+      "level": "A/B",
+      "confirm": false
+    },
+    "where_am_i": { "args": [], "level": "A", "confirm": false },
+    "share_location": { "args": [{ "name": "contact", "type": "str" }], "level": "A", "confirm": true },
+
+    "system_status": { "args": [{ "name": "metric", "enum": ["battery", "health", "temp", "cpu", "ram", "storage", "usage", "estimate", "full"] }], "level": "A/R", "confirm": false },
+    "app_maintenance": {
+      "args": [
+        { "name": "action", "enum": ["clear_cache", "cache_size", "uninstall", "kill_bg"] },
+        { "name": "target", "type": "str", "optional": true }
+      ],
+      "level": "A/C",
+      "confirm": false
+    },
+    "run_diagnostics": { "args": [{ "name": "scope", "enum": ["quick", "full", "ai", "mic", "shizuku"] }], "level": "A/C", "confirm": false },
+    "app_log_read": {
+      "args": [
+        { "name": "pkg", "type": "str", "optional": true },
+        { "name": "level", "enum": ["crash", "error", "all"], "optional": true }
+      ],
+      "level": "R",
+      "confirm": false
+    },
+    "voice_memo": { "args": [{ "name": "action", "enum": ["start", "stop", "last", "transcribe"] }], "level": "A/DB", "confirm": false },
+    "habit_log": {
+      "args": [
+        { "name": "action", "enum": ["log", "streak", "summary"] },
+        { "name": "name", "type": "str", "optional": true },
+        { "name": "value", "type": "str", "optional": true }
+      ],
+      "level": "DB",
+      "confirm": false
+    },
+
+    "web_info": {
+      "args": [
+        { "name": "type", "enum": ["search", "weather", "news", "translate", "research"] },
+        { "name": "query", "type": "str" }
+      ],
+      "level": "NET",
+      "confirm": false
+    },
+    "run_flow": {
+      "args": [
+        { "name": "name", "type": "str" },
+        { "name": "payload", "type": "str", "optional": true }
+      ],
+      "level": "NET",
+      "confirm": false
+    },
+    "cloud_files": {
+      "args": [
+        { "name": "action", "enum": ["drive_search", "keep_sync"] },
+        { "name": "query", "type": "str", "optional": true }
+      ],
+      "level": "NET",
+      "confirm": false
+    },
+    "investigate": { "args": [{ "name": "target", "type": "str" }], "level": "NET", "confirm": false },
+
+    "run_protocol": { "args": [{ "name": "name", "enum": ["study", "good_night", "good_morning", "house_party", "lockdown", "dev_mode", "battery_panic", "cinema"] }], "level": "A-R", "confirm": false },
+    "jarvis_control": { "args": [{ "name": "action", "enum": ["stop", "undo", "repeat", "help", "sleep", "wake", "voice_only_on", "voice_only_off", "quiet", "normal_voice"] }], "level": "A", "confirm": false },
+    "introduce_yourself": { "args": [], "level": "A", "confirm": false },
+    "who_is_this": { "args": [], "level": "A", "confirm": false },
+    "demo_sequence": { "args": [], "level": "A", "confirm": false },
+    "fake_call": {
+      "args": [
+        { "name": "delay_s", "type": "int", "min": 1, "max": 300, "optional": true },
+        { "name": "caller", "type": "str", "optional": true }
+      ],
+      "level": "A",
+      "confirm": false
+    }
+  }
+}

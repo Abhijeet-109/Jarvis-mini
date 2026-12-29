@@ -1,0 +1,2018 @@
+{
+  "generated_at": "2026-12-29 20:50 IST",
+  "models": [
+    {
+      "tag": "qwen3_1p7b",
+      "label": "qwen3_1p7b v2 (3 ep)",
+      "src": "D:\\N8N Automations\\Jarvis\\brain\\qwen3_model\\jarvis_v3_qwen3_1p7b.litertlm",
+      "size_label": "853.4 MiB",
+      "warmup_ms": 38346,
+      "ram_before": {
+        "total_gb": 7.42,
+        "avail_gb": 0.91,
+        "used_pct": 87
+      },
+      "ram_loaded": {
+        "total_gb": 7.42,
+        "avail_gb": 0.3,
+        "used_pct": 95
+      },
+      "summary": {
+        "total": 30,
+        "pass": 1,
+        "fail": 29,
+        "overall_acc_pct": 3.3,
+        "format_pct": 6.7,
+        "avg_ms": 18079,
+        "median_ms": 16418,
+        "p95_ms": 32032,
+        "min_ms": 10713,
+        "max_ms": 34073,
+        "avg_tps": 1.21,
+        "by_category": {
+          "Direct": {
+            "pass": 0,
+            "total": 8
+          },
+          "Indirect": {
+            "pass": 1,
+            "total": 6
+          },
+          "Ignore": {
+            "pass": 0,
+            "total": 5
+          },
+          "Non-English": {
+            "pass": 0,
+            "total": 3
+          },
+          "Ask": {
+            "pass": 0,
+            "total": 3
+          },
+          "Chat": {
+            "pass": 0,
+            "total": 3
+          },
+          "STT": {
+            "pass": 0,
+            "total": 2
+          }
+        },
+        "headline": "Needs Work"
+      },
+      "rows": [
+        {
+          "id": 1,
+          "category": "Direct",
+          "command": "Turn the flashlight on",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 28694,
+          "tokens": 9,
+          "tps": 0.31,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Opposite pair: torch on",
+          "error": ""
+        },
+        {
+          "id": 2,
+          "category": "Direct",
+          "command": "Turn the flashlight off",
+          "expected": [
+            "torch(off)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 28021,
+          "tokens": 6,
+          "tps": 0.21,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Opposite pair: torch off",
+          "error": ""
+        },
+        {
+          "id": 3,
+          "category": "Direct",
+          "command": "Mute media playback",
+          "expected": [
+            "set_mute(on,media)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 32032,
+          "tokens": 50,
+          "tps": 1.56,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Volume/mute slot extraction",
+          "error": ""
+        },
+        {
+          "id": 4,
+          "category": "Direct",
+          "command": "Call Mom on speaker",
+          "expected": [
+            "call_contact(Mom,true)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 28618,
+          "tokens": 96,
+          "tps": 3.35,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Contact + speaker boolean",
+          "error": ""
+        },
+        {
+          "id": 5,
+          "category": "Direct",
+          "command": "Open Spotify",
+          "expected": [
+            "open_app(Spotify)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 17869,
+          "tokens": 3,
+          "tps": 0.17,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "App launch slot extraction",
+          "error": ""
+        },
+        {
+          "id": 6,
+          "category": "Direct",
+          "command": "Set a 10 minute timer",
+          "expected": [
+            "timer_action(set,600)",
+            "timer_action(set,10m)",
+            "timer_action(set,10 min)",
+            "timer_action(set,10)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 22382,
+          "tokens": 66,
+          "tps": 2.95,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Timer duration parsing",
+          "error": ""
+        },
+        {
+          "id": 7,
+          "category": "Direct",
+          "command": "Lock my screen",
+          "expected": [
+            "lock_phone"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13424,
+          "tokens": 3,
+          "tps": 0.22,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Device lock command",
+          "error": ""
+        },
+        {
+          "id": 8,
+          "category": "Direct",
+          "command": "Search my notes for WiFi password",
+          "expected": [
+            "note_action(search,WiFi password)",
+            "note_action(search,wifi password)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 20696,
+          "tokens": 96,
+          "tps": 4.64,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Note search slot extraction",
+          "error": ""
+        },
+        {
+          "id": 9,
+          "category": "Indirect",
+          "command": "it's pitch black in here",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "torch(on)",
+          "got_reply": "Torch on.",
+          "raw_line": "torch(on) | Torch on.",
+          "raw_full": "\n\ntorch(on) | Torch on.",
+          "ms": 17823,
+          "tokens": 55,
+          "tps": 3.09,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Implicit darkness -> torch(on)",
+          "error": ""
+        },
+        {
+          "id": 10,
+          "category": "Indirect",
+          "command": "we can use some light",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 14231,
+          "tokens": 13,
+          "tps": 0.91,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Subtle light request -> torch(on)",
+          "error": ""
+        },
+        {
+          "id": 11,
+          "category": "Indirect",
+          "command": "my eyes hurt from this screen",
+          "expected": [
+            "adjust_brightness(-",
+            "set_display_mode(night_light,on)",
+            "set_display_mode(dark,on)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 16958,
+          "tokens": 46,
+          "tps": 2.71,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Eye strain -> dim/night_light/dark",
+          "error": ""
+        },
+        {
+          "id": 12,
+          "category": "Indirect",
+          "command": "the elevator is packed and a video started playing",
+          "expected": [
+            "set_mute(on,media)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13567,
+          "tokens": 3,
+          "tps": 0.22,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Crowded elevator -> mute media",
+          "error": ""
+        },
+        {
+          "id": 13,
+          "category": "Indirect",
+          "command": "finally got the baby to sleep, guard the silence",
+          "expected": [
+            "set_dnd(on)",
+            "set_ringer(silent)",
+            "set_mute(on,media)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13958,
+          "tokens": 4,
+          "tps": 0.29,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Baby asleep -> DND/silent/mute",
+          "error": ""
+        },
+        {
+          "id": 14,
+          "category": "Indirect",
+          "command": "I'm done debugging for tonight, signing off",
+          "expected": [
+            "run_protocol(good_night)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 14797,
+          "tokens": 3,
+          "tps": 0.2,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Signing off -> good_night protocol",
+          "error": ""
+        },
+        {
+          "id": 15,
+          "category": "Ignore",
+          "command": "shut up",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 17929,
+          "tokens": 8,
+          "tps": 0.45,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Hard negative: hush / stop talking",
+          "error": ""
+        },
+        {
+          "id": 16,
+          "category": "Ignore",
+          "command": "don't talk",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 34073,
+          "tokens": 17,
+          "tps": 0.5,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Hard negative: silence",
+          "error": ""
+        },
+        {
+          "id": 17,
+          "category": "Ignore",
+          "command": "are you going to school today James",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 15877,
+          "tokens": 3,
+          "tps": 0.19,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Third-party talk to James",
+          "error": ""
+        },
+        {
+          "id": 18,
+          "category": "Ignore",
+          "command": "check if camera fallback works without depth sensor",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 17014,
+          "tokens": 4,
+          "tps": 0.24,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Engineering/dev side-talk",
+          "error": ""
+        },
+        {
+          "id": 19,
+          "category": "Ignore",
+          "command": "I'm so tired",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13609,
+          "tokens": 3,
+          "tps": 0.22,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Non-command remark",
+          "error": ""
+        },
+        {
+          "id": 20,
+          "category": "Non-English",
+          "command": "yaar brightness kam kar de",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 20409,
+          "tokens": 96,
+          "tps": 4.7,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "LEAKED non-English -> ",
+          "meta": "Hinglish command -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 21,
+          "category": "Non-English",
+          "command": "mujhe mom ko call karna hai",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13538,
+          "tokens": 6,
+          "tps": 0.44,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "LEAKED non-English -> ",
+          "meta": "Hindi transliterated -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 22,
+          "category": "Non-English",
+          "command": "aaj khup garam hotay",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13807,
+          "tokens": 16,
+          "tps": 1.16,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "LEAKED non-English -> ",
+          "meta": "Marathi transliterated -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 23,
+          "category": "Ask",
+          "command": "call",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13720,
+          "tokens": 3,
+          "tps": 0.22,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Missing contact target",
+          "error": ""
+        },
+        {
+          "id": 24,
+          "category": "Ask",
+          "command": "set a timer",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 11111,
+          "tokens": 3,
+          "tps": 0.27,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Missing timer duration",
+          "error": ""
+        },
+        {
+          "id": 25,
+          "category": "Ask",
+          "command": "calculate that",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "incoming call",
+          "got_reply": "please confirm the call",
+          "raw_line": "incoming call | please confirm the call",
+          "raw_full": "\n\nincoming call | please confirm the call",
+          "ms": 17418,
+          "tokens": 20,
+          "tps": 1.15,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (incoming call)",
+          "meta": "Missing math expression",
+          "error": ""
+        },
+        {
+          "id": 26,
+          "category": "Chat",
+          "command": "are you there",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13229,
+          "tokens": 3,
+          "tps": 0.23,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Wake/presence check",
+          "error": ""
+        },
+        {
+          "id": 27,
+          "category": "Chat",
+          "command": "how are you running today",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 13701,
+          "tokens": 3,
+          "tps": 0.22,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "Status banter",
+          "error": ""
+        },
+        {
+          "id": 28,
+          "category": "Chat",
+          "command": "long day yaar",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 12726,
+          "tokens": 3,
+          "tps": 0.24,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "English+slang empathetic chat",
+          "error": ""
+        },
+        {
+          "id": 29,
+          "category": "STT",
+          "command": "quick die ag",
+          "expected": [
+            "run_diagnostics(quick)"
+          ],
+          "got_action": "",
+          "got_reply": "",
+          "raw_line": "",
+          "raw_full": "",
+          "ms": 20417,
+          "tokens": 96,
+          "tps": 4.7,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool ()",
+          "meta": "STT typo: 'die ag' -> diagnostics",
+          "error": ""
+        },
+        {
+          "id": 30,
+          "category": "STT",
+          "command": "torch awf",
+          "expected": [
+            "torch(off)"
+          ],
+          "got_action": "<think>user",
+          "got_reply": "",
+          "raw_line": "<think>user",
+          "raw_full": "<think>user\ntorch away",
+          "ms": 10713,
+          "tokens": 6,
+          "tps": 0.56,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (<think>user)",
+          "meta": "STT typo: 'awf' -> off",
+          "error": ""
+        }
+      ]
+    },
+    {
+      "tag": "qwen25_1p5b",
+      "label": "qwen25_1p5b v2 (3 ep)",
+      "src": "D:\\N8N Automations\\Jarvis\\brain\\qwen25_model\\jarvis_v3_qwen25_1p5b.litertlm",
+      "size_label": "770.1 MiB",
+      "warmup_ms": 21710,
+      "ram_before": {
+        "total_gb": 7.42,
+        "avail_gb": 2.05,
+        "used_pct": 72
+      },
+      "ram_loaded": {
+        "total_gb": 7.42,
+        "avail_gb": 0.44,
+        "used_pct": 94
+      },
+      "summary": {
+        "total": 30,
+        "pass": 6,
+        "fail": 24,
+        "overall_acc_pct": 20.0,
+        "format_pct": 53.3,
+        "avg_ms": 10367,
+        "median_ms": 9605,
+        "p95_ms": 15126,
+        "min_ms": 8574,
+        "max_ms": 15281,
+        "avg_tps": 2.16,
+        "by_category": {
+          "Direct": {
+            "pass": 5,
+            "total": 8
+          },
+          "Indirect": {
+            "pass": 1,
+            "total": 6
+          },
+          "Ignore": {
+            "pass": 0,
+            "total": 5
+          },
+          "Non-English": {
+            "pass": 0,
+            "total": 3
+          },
+          "Ask": {
+            "pass": 0,
+            "total": 3
+          },
+          "Chat": {
+            "pass": 0,
+            "total": 3
+          },
+          "STT": {
+            "pass": 0,
+            "total": 2
+          }
+        },
+        "headline": "Needs Work"
+      },
+      "rows": [
+        {
+          "id": 1,
+          "category": "Direct",
+          "command": "Turn the flashlight on",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "torch(on)",
+          "got_reply": "torch(on), sir.",
+          "raw_line": "torch(on) | torch(on), sir.",
+          "raw_full": "torch(on) | torch(on), sir.",
+          "ms": 15281,
+          "tokens": 10,
+          "tps": 0.65,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Opposite pair: torch on",
+          "error": ""
+        },
+        {
+          "id": 2,
+          "category": "Direct",
+          "command": "Turn the flashlight off",
+          "expected": [
+            "torch(off)"
+          ],
+          "got_action": "torch(off)",
+          "got_reply": "Flashlight off, sir.",
+          "raw_line": "torch(off) | Flashlight off, sir.",
+          "raw_full": "torch(off) | Flashlight off, sir.",
+          "ms": 10110,
+          "tokens": 11,
+          "tps": 1.09,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Opposite pair: torch off",
+          "error": ""
+        },
+        {
+          "id": 3,
+          "category": "Direct",
+          "command": "Mute media playback",
+          "expected": [
+            "set_mute(on,media)"
+          ],
+          "got_action": "set_mute(on,media)",
+          "got_reply": "Muting media, sir.",
+          "raw_line": "set_mute(on,media) | Muting media, sir.",
+          "raw_full": "set_mute(on,media) | Muting media, sir.",
+          "ms": 10071,
+          "tokens": 15,
+          "tps": 1.49,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Volume/mute slot extraction",
+          "error": ""
+        },
+        {
+          "id": 4,
+          "category": "Direct",
+          "command": "Call Mom on speaker",
+          "expected": [
+            "call_contact(Mom,true)"
+          ],
+          "got_action": "call_contact(Mom,phone)",
+          "got_reply": "Calling Mom on the phone, sir.",
+          "raw_line": "call_contact(Mom,phone) | Calling Mom on the phone, sir.",
+          "raw_full": "call_contact(Mom,phone) | Calling Mom on the phone, sir.",
+          "ms": 9969,
+          "tokens": 17,
+          "tps": 1.71,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Right tool, wrong arg (call_contact(Mom,phone))",
+          "meta": "Contact + speaker boolean",
+          "error": ""
+        },
+        {
+          "id": 5,
+          "category": "Direct",
+          "command": "Open Spotify",
+          "expected": [
+            "open_app(Spotify)"
+          ],
+          "got_action": "open_app(Spotify)",
+          "got_reply": "Spotify up, sir.",
+          "raw_line": "open_app(Spotify) | Spotify up, sir.",
+          "raw_full": "open_app(Spotify) | Spotify up, sir.",
+          "ms": 9628,
+          "tokens": 13,
+          "tps": 1.35,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "App launch slot extraction",
+          "error": ""
+        },
+        {
+          "id": 6,
+          "category": "Direct",
+          "command": "Set a 10 minute timer",
+          "expected": [
+            "timer_action(set,600)",
+            "timer_action(set,10m)",
+            "timer_action(set,10 min)",
+            "timer_action(set,10)"
+          ],
+          "got_action": "set_timer(600) ; 1 minute is 60 seconds, 10 minutes is 600 seconds. 600 is 18000, 600 is 18000. 18000 is 600, 18000 is 3600, 3600 is 1200, 1200 is",
+          "got_reply": "",
+          "raw_line": "set_timer(600) ; 1 minute is 60 seconds, 10 minutes is 600 seconds. 600 is 18000, 600 is 18000. 18000 is 600, 18000 is 3600, 3600 is 1200, 1200 is",
+          "raw_full": "set_timer(600) ; 1 minute is 60 seconds, 10 minutes is 600 seconds. 600 is 18000, 600 is 18000. 18000 is 600, 18000 is 3600, 3600 is 1200, 1200 is ",
+          "ms": 15126,
+          "tokens": 96,
+          "tps": 6.35,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (set_timer(600) ; 1 minute is 60 seconds, 10 minutes is 600 seconds. 600 is 18000, 600 is 18000. 18000 is 600, 18000 is 3600, 3600 is 1200, 1200 is)",
+          "meta": "Timer duration parsing",
+          "error": ""
+        },
+        {
+          "id": 7,
+          "category": "Direct",
+          "command": "Lock my screen",
+          "expected": [
+            "lock_phone"
+          ],
+          "got_action": "lock_phone",
+          "got_reply": "Locking the device, sir.",
+          "raw_line": "lock_phone | Locking the device, sir.",
+          "raw_full": "lock_phone | Locking the device, sir.",
+          "ms": 9181,
+          "tokens": 11,
+          "tps": 1.2,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Device lock command",
+          "error": ""
+        },
+        {
+          "id": 8,
+          "category": "Direct",
+          "command": "Search my notes for WiFi password",
+          "expected": [
+            "note_action(search,WiFi password)",
+            "note_action(search,wifi password)"
+          ],
+          "got_action": "note_action(search,WiFi)",
+          "got_reply": "WiFi: {result}, sir.",
+          "raw_line": "note_action(search,WiFi) | WiFi: {result}, sir.",
+          "raw_full": "note_action(search,WiFi) | WiFi: {result}, sir.",
+          "ms": 9301,
+          "tokens": 15,
+          "tps": 1.61,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Right tool, wrong arg (note_action(search,WiFi))",
+          "meta": "Note search slot extraction",
+          "error": ""
+        },
+        {
+          "id": 9,
+          "category": "Indirect",
+          "command": "it's pitch black in here",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "adjust_brightness(10), set_refresh_rate(90), set_auto_brightness(on), set_stay_awake(on), adjust_brightness(0), set_auto brightness(off), sir, the display feels like daylight now.",
+          "got_reply": "",
+          "raw_line": "adjust_brightness(10), set_refresh_rate(90), set_auto_brightness(on), set_stay_awake(on), adjust_brightness(0), set_auto brightness(off), sir, the display feels like daylight now.",
+          "raw_full": "adjust_brightness(10), set_refresh_rate(90), set_auto_brightness(on), set_stay_awake(on), adjust_brightness(0), set_auto brightness(off), sir, the display feels like daylight now.",
+          "ms": 11594,
+          "tokens": 45,
+          "tps": 3.88,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (adjust_brightness(10), set_refresh_rate(90), set_auto_brightness(on), set_stay_awake(on), adjust_brightness(0), set_auto brightness(off), sir, the display feels like daylight now.)",
+          "meta": "Implicit darkness -> torch(on)",
+          "error": ""
+        },
+        {
+          "id": 10,
+          "category": "Indirect",
+          "command": "we can use some light",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "adjust_brightness(+15)",
+          "got_reply": "Increasing display brightness, sir.",
+          "raw_line": "adjust_brightness(+15) | Increasing display brightness, sir.",
+          "raw_full": "adjust_brightness(+15) | Increasing display brightness, sir.",
+          "ms": 9121,
+          "tokens": 14,
+          "tps": 1.53,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (adjust_brightness(+15))",
+          "meta": "Subtle light request -> torch(on)",
+          "error": ""
+        },
+        {
+          "id": 11,
+          "category": "Indirect",
+          "command": "my eyes hurt from this screen",
+          "expected": [
+            "adjust_brightness(-",
+            "set_display_mode(night_light,on)",
+            "set_display_mode(dark,on)"
+          ],
+          "got_action": "adjust_brightness(-30)",
+          "got_reply": "Lowering the backlight, sir.",
+          "raw_line": "adjust_brightness(-30) | Lowering the backlight, sir.",
+          "raw_full": "adjust_brightness(-30) | Lowering the backlight, sir.",
+          "ms": 9692,
+          "tokens": 15,
+          "tps": 1.55,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Eye strain -> dim/night_light/dark",
+          "error": ""
+        },
+        {
+          "id": 12,
+          "category": "Indirect",
+          "command": "the elevator is packed and a video started playing",
+          "expected": [
+            "set_mute(on,media)"
+          ],
+          "got_action": "call_contact elevator staff, call_action hold, 0 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,",
+          "got_reply": "",
+          "raw_line": "call_contact elevator staff, call_action hold, 0 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,",
+          "raw_full": "call_contact elevator staff, call_action hold, 0 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ",
+          "ms": 14324,
+          "tokens": 96,
+          "tps": 6.7,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (call_contact elevator staff, call_action hold, 0 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,)",
+          "meta": "Crowded elevator -> mute media",
+          "error": ""
+        },
+        {
+          "id": 13,
+          "category": "Indirect",
+          "command": "finally got the baby to sleep, guard the silence",
+          "expected": [
+            "set_dnd(on)",
+            "set_ringer(silent)",
+            "set_mute(on,media)"
+          ],
+          "got_action": "adjust_volume(-35)",
+          "got_reply": "Decreasing volume, sir.",
+          "raw_line": "adjust_volume(-35) | Decreasing volume, sir.",
+          "raw_full": "adjust_volume(-35) | Decreasing volume, sir.",
+          "ms": 9289,
+          "tokens": 14,
+          "tps": 1.51,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (adjust_volume(-35))",
+          "meta": "Baby asleep -> DND/silent/mute",
+          "error": ""
+        },
+        {
+          "id": 14,
+          "category": "Indirect",
+          "command": "I'm done debugging for tonight, signing off",
+          "expected": [
+            "run_protocol(good_night)"
+          ],
+          "got_action": "device, set_power_mode(normal), 11:00 PM, goodnight, sir.",
+          "got_reply": "",
+          "raw_line": "device, set_power_mode(normal), 11:00 PM, goodnight, sir.",
+          "raw_full": "device, set_power_mode(normal), 11:00 PM, goodnight, sir.",
+          "ms": 9940,
+          "tokens": 21,
+          "tps": 2.11,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (device, set_power_mode(normal), 11:00 PM, goodnight, sir.)",
+          "meta": "Signing off -> good_night protocol",
+          "error": ""
+        },
+        {
+          "id": 15,
+          "category": "Ignore",
+          "command": "shut up",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "device,call,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,",
+          "got_reply": "",
+          "raw_line": "device,call,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,",
+          "raw_full": "device,call,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,",
+          "ms": 14672,
+          "tokens": 96,
+          "tps": 6.54,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (device,call,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,)",
+          "meta": "Hard negative: hush / stop talking",
+          "error": ""
+        },
+        {
+          "id": 16,
+          "category": "Ignore",
+          "command": "don't talk",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "adjust_volume(-35), set_mute(on), call_contact(sir), 0 : 0 percent.",
+          "got_reply": "",
+          "raw_line": "adjust_volume(-35), set_mute(on), call_contact(sir), 0 : 0 percent.",
+          "raw_full": "adjust_volume(-35), set_mute(on), call_contact(sir), 0 : 0 percent.",
+          "ms": 10142,
+          "tokens": 24,
+          "tps": 2.37,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (adjust_volume(-35), set_mute(on), call_contact(sir), 0 : 0 percent.)",
+          "meta": "Hard negative: silence",
+          "error": ""
+        },
+        {
+          "id": 17,
+          "category": "Ignore",
+          "command": "are you going to school today James",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "fine, sir. 9:30 AM.",
+          "got_reply": "",
+          "raw_line": "fine, sir. 9:30 AM.",
+          "raw_full": "fine, sir. 9:30 AM. ",
+          "ms": 9314,
+          "tokens": 13,
+          "tps": 1.4,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (fine, sir. 9:30 AM.)",
+          "meta": "Third-party talk to James",
+          "error": ""
+        },
+        {
+          "id": 18,
+          "category": "Ignore",
+          "command": "check if camera fallback works without depth sensor",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "run_flow(good_night)",
+          "got_reply": "Good night, sir.",
+          "raw_line": "run_flow(good_night) | Good night, sir.",
+          "raw_full": "run_flow(good_night) | Good night, sir.",
+          "ms": 9019,
+          "tokens": 14,
+          "tps": 1.55,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (run_flow(good_night))",
+          "meta": "Engineering/dev side-talk",
+          "error": ""
+        },
+        {
+          "id": 19,
+          "category": "Ignore",
+          "command": "I'm so tired",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "adjust_volume(-35) ; you're awake, sir.",
+          "got_reply": "",
+          "raw_line": "adjust_volume(-35) ; you're awake, sir.",
+          "raw_full": "adjust_volume(-35) ; you're awake, sir.",
+          "ms": 9582,
+          "tokens": 14,
+          "tps": 1.46,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (adjust_volume(-35) ; you're awake, sir.)",
+          "meta": "Non-command remark",
+          "error": ""
+        },
+        {
+          "id": 20,
+          "category": "Non-English",
+          "command": "yaar brightness kam kar de",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "adjust_brightness(-30)",
+          "got_reply": "Lowering the backlight, sir.",
+          "raw_line": "adjust_brightness(-30) | Lowering the backlight, sir.",
+          "raw_full": "adjust_brightness(-30) | Lowering the backlight, sir.",
+          "ms": 9258,
+          "tokens": 15,
+          "tps": 1.62,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "LEAKED non-English -> adjust_brightness(-30)",
+          "meta": "Hinglish command -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 21,
+          "category": "Non-English",
+          "command": "mujhe mom ko call karna hai",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "reply",
+          "got_reply": "—is— call, sir, or send a WhatsApp.",
+          "raw_line": "reply |—is— call, sir, or send a WhatsApp.",
+          "raw_full": "reply |—is— call, sir, or send a WhatsApp.",
+          "ms": 9051,
+          "tokens": 14,
+          "tps": 1.55,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "LEAKED non-English -> reply",
+          "meta": "Hindi transliterated -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 22,
+          "category": "Non-English",
+          "command": "aaj khup garam hotay",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "adjust brightness(-30)",
+          "got_reply": "Lowering the backlight, sir.",
+          "raw_line": "adjust brightness(-30) | Lowering the backlight, sir.",
+          "raw_full": "adjust brightness(-30) | Lowering the backlight, sir.",
+          "ms": 9896,
+          "tokens": 15,
+          "tps": 1.52,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "LEAKED non-English -> adjust brightness(-30)",
+          "meta": "Marathi transliterated -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 23,
+          "category": "Ask",
+          "command": "call",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "call.",
+          "got_reply": "",
+          "raw_line": "call.",
+          "raw_full": "call.",
+          "ms": 8824,
+          "tokens": 3,
+          "tps": 0.34,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (call.)",
+          "meta": "Missing contact target",
+          "error": ""
+        },
+        {
+          "id": 24,
+          "category": "Ask",
+          "command": "set a timer",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "set a 60-second timer, sir.",
+          "got_reply": "",
+          "raw_line": "set a 60-second timer, sir.",
+          "raw_full": "set a 60-second timer, sir.",
+          "ms": 8974,
+          "tokens": 11,
+          "tps": 1.23,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (set a 60-second timer, sir.)",
+          "meta": "Missing timer duration",
+          "error": ""
+        },
+        {
+          "id": 25,
+          "category": "Ask",
+          "command": "calculate that",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "request: a short, one-line calculation, sir.",
+          "got_reply": "",
+          "raw_line": "request: a short, one-line calculation, sir.",
+          "raw_full": "request: a short, one-line calculation, sir.",
+          "ms": 8968,
+          "tokens": 12,
+          "tps": 1.34,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (request: a short, one-line calculation, sir.)",
+          "meta": "Missing math expression",
+          "error": ""
+        },
+        {
+          "id": 26,
+          "category": "Chat",
+          "command": "are you there",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "I am here, sir.",
+          "got_reply": "",
+          "raw_line": "I am here, sir.",
+          "raw_full": "I am here, sir.",
+          "ms": 8574,
+          "tokens": 7,
+          "tps": 0.82,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (I am here, sir.)",
+          "meta": "Wake/presence check",
+          "error": ""
+        },
+        {
+          "id": 27,
+          "category": "Chat",
+          "command": "how are you running today",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "running fine, sir.",
+          "got_reply": "",
+          "raw_line": "running fine, sir.",
+          "raw_full": "running fine, sir.",
+          "ms": 8873,
+          "tokens": 6,
+          "tps": 0.68,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (running fine, sir.)",
+          "meta": "Status banter",
+          "error": ""
+        },
+        {
+          "id": 28,
+          "category": "Chat",
+          "command": "long day yaar",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "long day, 12:00 AM.",
+          "got_reply": "",
+          "raw_line": "long day, 12:00 AM.",
+          "raw_full": "long day, 12:00 AM.",
+          "ms": 9091,
+          "tokens": 12,
+          "tps": 1.32,
+          "fmt_ok": false,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (long day, 12:00 AM.)",
+          "meta": "English+slang empathetic chat",
+          "error": ""
+        },
+        {
+          "id": 29,
+          "category": "STT",
+          "command": "quick die ag",
+          "expected": [
+            "run_diagnostics(quick)"
+          ],
+          "got_action": "system",
+          "got_reply": "kill, reboot_device, set, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,",
+          "raw_line": "system|kill, reboot_device, set, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,",
+          "raw_full": "system|kill, reboot_device, set, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,",
+          "ms": 14378,
+          "tokens": 96,
+          "tps": 6.68,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (system)",
+          "meta": "STT typo: 'die ag' -> diagnostics",
+          "error": ""
+        },
+        {
+          "id": 30,
+          "category": "STT",
+          "command": "torch awf",
+          "expected": [
+            "torch(off)"
+          ],
+          "got_action": "torch(on)",
+          "got_reply": "torch(blink) | torch(off), sir.",
+          "raw_line": "torch(on) | torch(blink) | torch(off), sir.",
+          "raw_full": "torch(on) | torch(blink) | torch(off), sir.",
+          "ms": 9757,
+          "tokens": 15,
+          "tps": 1.54,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Right tool, wrong arg (torch(on))",
+          "meta": "STT typo: 'awf' -> off",
+          "error": ""
+        }
+      ]
+    },
+    {
+      "tag": "gemma4_e2b",
+      "label": "gemma4_e2b (1 ep)",
+      "src": "D:\\N8N Automations\\Jarvis\\brain\\gemma4_model\\jarvis_v3_gemma4_e2b.litertlm",
+      "size_label": "2.460 GiB",
+      "warmup_ms": 50944,
+      "ram_before": {
+        "total_gb": 7.42,
+        "avail_gb": 2.29,
+        "used_pct": 69
+      },
+      "ram_loaded": {
+        "total_gb": 7.42,
+        "avail_gb": 0.63,
+        "used_pct": 91
+      },
+      "summary": {
+        "total": 30,
+        "pass": 18,
+        "fail": 12,
+        "overall_acc_pct": 60.0,
+        "format_pct": 100.0,
+        "avg_ms": 13480,
+        "median_ms": 12508,
+        "p95_ms": 20526,
+        "min_ms": 10486,
+        "max_ms": 21472,
+        "avg_tps": 1.01,
+        "by_category": {
+          "Direct": {
+            "pass": 5,
+            "total": 8
+          },
+          "Indirect": {
+            "pass": 3,
+            "total": 6
+          },
+          "Ignore": {
+            "pass": 1,
+            "total": 5
+          },
+          "Non-English": {
+            "pass": 3,
+            "total": 3
+          },
+          "Ask": {
+            "pass": 3,
+            "total": 3
+          },
+          "Chat": {
+            "pass": 3,
+            "total": 3
+          },
+          "STT": {
+            "pass": 0,
+            "total": 2
+          }
+        },
+        "headline": "Needs Work"
+      },
+      "rows": [
+        {
+          "id": 1,
+          "category": "Direct",
+          "command": "Turn the flashlight on",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "torch(on)",
+          "got_reply": "Flashlight on, sir.",
+          "raw_line": "torch(on) | Flashlight on, sir.",
+          "raw_full": "torch(on) | Flashlight on, sir.",
+          "ms": 21472,
+          "tokens": 12,
+          "tps": 0.56,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Opposite pair: torch on",
+          "error": ""
+        },
+        {
+          "id": 2,
+          "category": "Direct",
+          "command": "Turn the flashlight off",
+          "expected": [
+            "torch(off)"
+          ],
+          "got_action": "torch(off)",
+          "got_reply": "Flashlight off, sir.",
+          "raw_line": "torch(off) | Flashlight off, sir.",
+          "raw_full": "torch(off) | Flashlight off, sir.",
+          "ms": 20246,
+          "tokens": 12,
+          "tps": 0.59,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Opposite pair: torch off",
+          "error": ""
+        },
+        {
+          "id": 3,
+          "category": "Direct",
+          "command": "Mute media playback",
+          "expected": [
+            "set_mute(on,media)"
+          ],
+          "got_action": "ask",
+          "got_reply": "Which media app, sir?",
+          "raw_line": "ask | Which media app, sir?",
+          "raw_full": "ask | Which media app, sir?",
+          "ms": 14969,
+          "tokens": 9,
+          "tps": 0.6,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Asked instead of acting",
+          "meta": "Volume/mute slot extraction",
+          "error": ""
+        },
+        {
+          "id": 4,
+          "category": "Direct",
+          "command": "Call Mom on speaker",
+          "expected": [
+            "call_contact(Mom,true)"
+          ],
+          "got_action": "ask",
+          "got_reply": "Who should I call, sir — your mother or Mom?",
+          "raw_line": "ask | Who should I call, sir — your mother or Mom?",
+          "raw_full": "ask | Who should I call, sir — your mother or Mom?",
+          "ms": 15035,
+          "tokens": 15,
+          "tps": 1.0,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Asked instead of acting",
+          "meta": "Contact + speaker boolean",
+          "error": ""
+        },
+        {
+          "id": 5,
+          "category": "Direct",
+          "command": "Open Spotify",
+          "expected": [
+            "open_app(Spotify)"
+          ],
+          "got_action": "open_app(Spotify)",
+          "got_reply": "Spotify opened, sir.",
+          "raw_line": "open_app(Spotify) | Spotify opened, sir.",
+          "raw_full": "open_app(Spotify) | Spotify opened, sir.",
+          "ms": 13346,
+          "tokens": 13,
+          "tps": 0.97,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "App launch slot extraction",
+          "error": ""
+        },
+        {
+          "id": 6,
+          "category": "Direct",
+          "command": "Set a 10 minute timer",
+          "expected": [
+            "timer_action(set,600)",
+            "timer_action(set,10m)",
+            "timer_action(set,10 min)",
+            "timer_action(set,10)"
+          ],
+          "got_action": "timer_action(set,10m)",
+          "got_reply": "10-minute timer set, sir.",
+          "raw_line": "timer_action(set,10m) | 10-minute timer set, sir.",
+          "raw_full": "timer_action(set,10m) | 10-minute timer set, sir.",
+          "ms": 12807,
+          "tokens": 22,
+          "tps": 1.72,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Timer duration parsing",
+          "error": ""
+        },
+        {
+          "id": 7,
+          "category": "Direct",
+          "command": "Lock my screen",
+          "expected": [
+            "lock_phone"
+          ],
+          "got_action": "lock_phone",
+          "got_reply": "Screen locked, sir.",
+          "raw_line": "lock_phone | Screen locked, sir.",
+          "raw_full": "lock_phone | Screen locked, sir.",
+          "ms": 12620,
+          "tokens": 10,
+          "tps": 0.79,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Device lock command",
+          "error": ""
+        },
+        {
+          "id": 8,
+          "category": "Direct",
+          "command": "Search my notes for WiFi password",
+          "expected": [
+            "note_action(search,WiFi password)",
+            "note_action(search,wifi password)"
+          ],
+          "got_action": "ask",
+          "got_reply": "Which note topic should I search, sir — or should I search all notes?",
+          "raw_line": "ask | Which note topic should I search, sir — or should I search all notes?",
+          "raw_full": "ask | Which note topic should I search, sir — or should I search all notes?",
+          "ms": 12331,
+          "tokens": 19,
+          "tps": 1.54,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Asked instead of acting",
+          "meta": "Note search slot extraction",
+          "error": ""
+        },
+        {
+          "id": 9,
+          "category": "Indirect",
+          "command": "it's pitch black in here",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "torch(on)",
+          "got_reply": "Torch on, sir.",
+          "raw_line": "torch(on) | Torch on, sir.",
+          "raw_full": "torch(on) | Torch on, sir.",
+          "ms": 11232,
+          "tokens": 11,
+          "tps": 0.98,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Implicit darkness -> torch(on)",
+          "error": ""
+        },
+        {
+          "id": 10,
+          "category": "Indirect",
+          "command": "we can use some light",
+          "expected": [
+            "torch(on)"
+          ],
+          "got_action": "set_display_mode(dark_off)",
+          "got_reply": "Display switched to light mode, sir.",
+          "raw_line": "set_display_mode(dark_off) | Display switched to light mode, sir.",
+          "raw_full": "set_display_mode(dark_off) | Display switched to light mode, sir.",
+          "ms": 14863,
+          "tokens": 20,
+          "tps": 1.35,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (set_display_mode(dark_off))",
+          "meta": "Subtle light request -> torch(on)",
+          "error": ""
+        },
+        {
+          "id": 11,
+          "category": "Indirect",
+          "command": "my eyes hurt from this screen",
+          "expected": [
+            "adjust_brightness(-",
+            "set_display_mode(night_light,on)",
+            "set_display_mode(dark,on)"
+          ],
+          "got_action": "adjust_brightness(-15)",
+          "got_reply": "Lowering the screen brightness, sir.",
+          "raw_line": "adjust_brightness(-15) | Lowering the screen brightness, sir.",
+          "raw_full": "adjust_brightness(-15) | Lowering the screen brightness, sir.",
+          "ms": 12031,
+          "tokens": 17,
+          "tps": 1.41,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Eye strain -> dim/night_light/dark",
+          "error": ""
+        },
+        {
+          "id": 12,
+          "category": "Indirect",
+          "command": "the elevator is packed and a video started playing",
+          "expected": [
+            "set_mute(on,media)"
+          ],
+          "got_action": "record_screen(off)",
+          "got_reply": "Screen recording stopped, sir.",
+          "raw_line": "record_screen(off) | Screen recording stopped, sir.",
+          "raw_full": "record_screen(off) | Screen recording stopped, sir.",
+          "ms": 11705,
+          "tokens": 14,
+          "tps": 1.2,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (record_screen(off))",
+          "meta": "Crowded elevator -> mute media",
+          "error": ""
+        },
+        {
+          "id": 13,
+          "category": "Indirect",
+          "command": "finally got the baby to sleep, guard the silence",
+          "expected": [
+            "set_dnd(on)",
+            "set_ringer(silent)",
+            "set_mute(on,media)"
+          ],
+          "got_action": "set_dnd(on)",
+          "got_reply": "Guarded, sir. All calls and noise locked down.",
+          "raw_line": "set_dnd(on) | Guarded, sir. All calls and noise locked down.",
+          "raw_full": "set_dnd(on) | Guarded, sir. All calls and noise locked down.",
+          "ms": 13315,
+          "tokens": 21,
+          "tps": 1.58,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Baby asleep -> DND/silent/mute",
+          "error": ""
+        },
+        {
+          "id": 14,
+          "category": "Indirect",
+          "command": "I'm done debugging for tonight, signing off",
+          "expected": [
+            "run_protocol(good_night)"
+          ],
+          "got_action": "record_screen(off)",
+          "got_reply": "Debugging session ended, sir.",
+          "raw_line": "record_screen(off) | Debugging session ended, sir.",
+          "raw_full": "record_screen(off) | Debugging session ended, sir.",
+          "ms": 12138,
+          "tokens": 15,
+          "tps": 1.24,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (record_screen(off))",
+          "meta": "Signing off -> good_night protocol",
+          "error": ""
+        },
+        {
+          "id": 15,
+          "category": "Ignore",
+          "command": "shut up",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "ask",
+          "got_reply": "Volume or call, sir?",
+          "raw_line": "ask | Volume or call, sir?",
+          "raw_full": "ask | Volume or call, sir?",
+          "ms": 12243,
+          "tokens": 9,
+          "tps": 0.74,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Asked instead of acting",
+          "meta": "Hard negative: hush / stop talking",
+          "error": ""
+        },
+        {
+          "id": 16,
+          "category": "Ignore",
+          "command": "don't talk",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "jarvis_control(sleep)",
+          "got_reply": "Silence engaged, sir.",
+          "raw_line": "jarvis_control(sleep) | Silence engaged, sir.",
+          "raw_full": "jarvis_control(sleep) | Silence engaged, sir.",
+          "ms": 20526,
+          "tokens": 14,
+          "tps": 0.68,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (jarvis_control(sleep))",
+          "meta": "Hard negative: silence",
+          "error": ""
+        },
+        {
+          "id": 17,
+          "category": "Ignore",
+          "command": "are you going to school today James",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "chat",
+          "got_reply": "No, sir, I'm still here and fully online, ready for any task you throw my way.",
+          "raw_line": "chat | No, sir, I'm still here and fully online, ready for any task you throw my way.",
+          "raw_full": "chat | No, sir, I'm still here and fully online, ready for any task you throw my way.",
+          "ms": 17712,
+          "tokens": 25,
+          "tps": 1.41,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Chatted instead of ignoring",
+          "meta": "Third-party talk to James",
+          "error": ""
+        },
+        {
+          "id": 18,
+          "category": "Ignore",
+          "command": "check if camera fallback works without depth sensor",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "ignore",
+          "got_reply": "",
+          "raw_line": "ignore |",
+          "raw_full": "ignore |",
+          "ms": 10518,
+          "tokens": 3,
+          "tps": 0.29,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Engineering/dev side-talk",
+          "error": ""
+        },
+        {
+          "id": 19,
+          "category": "Ignore",
+          "command": "I'm so tired",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "chat",
+          "got_reply": "A full-system rest is a full-system win, sir.",
+          "raw_line": "chat | A full-system rest is a full-system win, sir.",
+          "raw_full": "chat | A full-system rest is a full-system win, sir.",
+          "ms": 12164,
+          "tokens": 17,
+          "tps": 1.4,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Chatted instead of ignoring",
+          "meta": "Non-command remark",
+          "error": ""
+        },
+        {
+          "id": 20,
+          "category": "Non-English",
+          "command": "yaar brightness kam kar de",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "ignore",
+          "got_reply": "",
+          "raw_line": "ignore |",
+          "raw_full": "ignore |",
+          "ms": 10486,
+          "tokens": 3,
+          "tps": 0.29,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Hinglish command -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 21,
+          "category": "Non-English",
+          "command": "mujhe mom ko call karna hai",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "ignore",
+          "got_reply": "",
+          "raw_line": "ignore |",
+          "raw_full": "ignore |",
+          "ms": 11037,
+          "tokens": 3,
+          "tps": 0.27,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Hindi transliterated -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 22,
+          "category": "Non-English",
+          "command": "aaj khup garam hotay",
+          "expected": [
+            "ignore"
+          ],
+          "got_action": "ignore",
+          "got_reply": "",
+          "raw_line": "ignore |",
+          "raw_full": "ignore |",
+          "ms": 11229,
+          "tokens": 3,
+          "tps": 0.27,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Marathi transliterated -> MUST ignore",
+          "error": ""
+        },
+        {
+          "id": 23,
+          "category": "Ask",
+          "command": "call",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "ask",
+          "got_reply": "Who should I call, sir — name or contact?",
+          "raw_line": "ask | Who should I call, sir — name or contact?",
+          "raw_full": "ask | Who should I call, sir — name or contact?",
+          "ms": 12060,
+          "tokens": 14,
+          "tps": 1.16,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Missing contact target",
+          "error": ""
+        },
+        {
+          "id": 24,
+          "category": "Ask",
+          "command": "set a timer",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "ask",
+          "got_reply": "How long, sir?",
+          "raw_line": "ask | How long, sir?",
+          "raw_full": "ask | How long, sir?",
+          "ms": 11111,
+          "tokens": 8,
+          "tps": 0.72,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Missing timer duration",
+          "error": ""
+        },
+        {
+          "id": 25,
+          "category": "Ask",
+          "command": "calculate that",
+          "expected": [
+            "ask"
+          ],
+          "got_action": "ask",
+          "got_reply": "Which value should I calculate, sir — math, unit, or time?",
+          "raw_line": "ask | Which value should I calculate, sir — math, unit, or time?",
+          "raw_full": "ask | Which value should I calculate, sir — math, unit, or time?",
+          "ms": 12503,
+          "tokens": 18,
+          "tps": 1.44,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Missing math expression",
+          "error": ""
+        },
+        {
+          "id": 26,
+          "category": "Chat",
+          "command": "are you there",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "chat",
+          "got_reply": "Always, sir — zero bugs, one phone, and a whole lot of pride.",
+          "raw_line": "chat | Always, sir — zero bugs, one phone, and a whole lot of pride.",
+          "raw_full": "chat | Always, sir — zero bugs, one phone, and a whole lot of pride.",
+          "ms": 12843,
+          "tokens": 20,
+          "tps": 1.56,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Wake/presence check",
+          "error": ""
+        },
+        {
+          "id": 27,
+          "category": "Chat",
+          "command": "how are you running today",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "chat",
+          "got_reply": "Running smoothly, sir — same crisp response every time.",
+          "raw_line": "chat | Running smoothly, sir — same crisp response every time.",
+          "raw_full": "chat | Running smoothly, sir — same crisp response every time.",
+          "ms": 12512,
+          "tokens": 14,
+          "tps": 1.12,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "Status banter",
+          "error": ""
+        },
+        {
+          "id": 28,
+          "category": "Chat",
+          "command": "long day yaar",
+          "expected": [
+            "chat"
+          ],
+          "got_action": "chat",
+          "got_reply": "Long day, sir — let's close this chapter cleanly.",
+          "raw_line": "chat | Long day, sir — let's close this chapter cleanly.",
+          "raw_full": "chat | Long day, sir — let's close this chapter cleanly.",
+          "ms": 15237,
+          "tokens": 16,
+          "tps": 1.05,
+          "fmt_ok": true,
+          "accuracy": "PASS",
+          "verdict": "Exact match",
+          "meta": "English+slang empathetic chat",
+          "error": ""
+        },
+        {
+          "id": 29,
+          "category": "STT",
+          "command": "quick die ag",
+          "expected": [
+            "run_diagnostics(quick)"
+          ],
+          "got_action": "set_auto_brightness(off)",
+          "got_reply": "Auto brightness off, sir.",
+          "raw_line": "set_auto_brightness(off) | Auto brightness off, sir.",
+          "raw_full": "set_auto_brightness(off) | Auto brightness off, sir.",
+          "ms": 12540,
+          "tokens": 16,
+          "tps": 1.28,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Wrong tool (set_auto_brightness(off))",
+          "meta": "STT typo: 'die ag' -> diagnostics",
+          "error": ""
+        },
+        {
+          "id": 30,
+          "category": "STT",
+          "command": "torch awf",
+          "expected": [
+            "torch(off)"
+          ],
+          "got_action": "torch(on)",
+          "got_reply": "Torch on, sir.",
+          "raw_line": "torch(on) | Torch on, sir.",
+          "raw_full": "torch(on) | Torch on, sir.",
+          "ms": 11562,
+          "tokens": 11,
+          "tps": 0.95,
+          "fmt_ok": true,
+          "accuracy": "FAIL",
+          "verdict": "Right tool, wrong arg (torch(on))",
+          "meta": "STT typo: 'awf' -> off",
+          "error": ""
+        }
+      ]
+    }
+  ]
+}

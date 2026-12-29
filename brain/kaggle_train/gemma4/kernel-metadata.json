@@ -1,0 +1,16 @@
+{
+  "id": "bgmiaccountno5/jarvis-v3-train-gemma4-e2b",
+  "title": "Jarvis v3 Train Gemma4 E2B",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "bgmiaccountno5/jarvis-dataset-v3"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
