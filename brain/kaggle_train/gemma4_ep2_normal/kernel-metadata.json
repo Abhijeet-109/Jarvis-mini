@@ -1,0 +1,21 @@
+{
+    "competition_sources":  [
+
+                            ],
+    "id":  "bgmiaccountno5/jarvis-v3-gemma4-ep2-normal",
+    "enable_gpu":  true,
+    "kernel_type":  "script",
+    "kernel_sources":  [
+
+                       ],
+    "dataset_sources":  [
+                            "bgmiaccountno5/jarvis-dataset-v3-ep2",
+                            "bgmiaccountno5/jarvis-v3-adapter-gemma4"
+                        ],
+    "enable_tpu":  false,
+    "is_private":  true,
+    "enable_internet":  true,
+    "language":  "python",
+    "title":  "Jarvis v3 Gemma4 Ep2 Normal",
+    "code_file":  "train.py"
+}

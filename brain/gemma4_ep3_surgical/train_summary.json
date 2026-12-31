@@ -1,0 +1,863 @@
+{
+  "model_tag": "gemma4_e2b_ep3_surgical",
+  "world_size": 2,
+  "mode": "2xT4_ddp_ep3_surgical_masked",
+  "lr": 8e-06,
+  "epochs_additional": 1.0,
+  "max_seq_len": 1536,
+  "train_rows": 8464,
+  "pre_train_val60_loss": 0.85062,
+  "final_val60_loss": 0.90667,
+  "best_val60_loss": 0.85062,
+  "best_val60_step": 0,
+  "val_curve": [
+    {
+      "step": 0,
+      "val60_loss": 0.85062
+    },
+    {
+      "step": 100,
+      "val60_loss": 0.90263
+    },
+    {
+      "step": 200,
+      "val60_loss": 0.91366
+    },
+    {
+      "step": 300,
+      "val60_loss": 0.9016
+    },
+    {
+      "step": 400,
+      "val60_loss": 0.91496
+    },
+    {
+      "step": 500,
+      "val60_loss": 0.90723
+    },
+    {
+      "step": 529,
+      "val60_loss": 0.90667
+    }
+  ],
+  "train_loss": 0.49604,
+  "post_val300_loss": 1.1425,
+  "post_test300_loss": 1.06054,
+  "train_seconds": 6107.2,
+  "total_seconds": 6958.1,
+  "peak_vram_gb": 10.29,
+  "log_history": [
+    {
+      "loss": 0.4718212127685547,
+      "grad_norm": 1.134624719619751,
+      "learning_rate": 1.714285714285714e-06,
+      "epoch": 0.01890359168241966,
+      "step": 10
+    },
+    {
+      "loss": 0.46910834312438965,
+      "grad_norm": 1.396843433380127,
+      "learning_rate": 3.619047619047619e-06,
+      "epoch": 0.03780718336483932,
+      "step": 20
+    },
+    {
+      "loss": 0.5082857131958007,
+      "grad_norm": 1.3639951944351196,
+      "learning_rate": 5.523809523809523e-06,
+      "epoch": 0.05671077504725898,
+      "step": 30
+    },
+    {
+      "loss": 0.45168519020080566,
+      "grad_norm": 1.3932077884674072,
+      "learning_rate": 7.428571428571428e-06,
+      "epoch": 0.07561436672967864,
+      "step": 40
+    },
+    {
+      "loss": 0.48083953857421874,
+      "grad_norm": 1.480587124824524,
+      "learning_rate": 7.995922498776631e-06,
+      "epoch": 0.0945179584120983,
+      "step": 50
+    },
+    {
+      "loss": 0.4887704849243164,
+      "grad_norm": 1.103724718093872,
+      "learning_rate": 7.975971073787832e-06,
+      "epoch": 0.11342155009451796,
+      "step": 60
+    },
+    {
+      "loss": 0.4684699058532715,
+      "grad_norm": 1.2720625400543213,
+      "learning_rate": 7.939479689864043e-06,
+      "epoch": 0.1323251417769376,
+      "step": 70
+    },
+    {
+      "loss": 0.5317208290100097,
+      "grad_norm": 0.9157660007476807,
+      "learning_rate": 7.886600150421434e-06,
+      "epoch": 0.15122873345935728,
+      "step": 80
+    },
+    {
+      "loss": 0.48633766174316406,
+      "grad_norm": 1.5008230209350586,
+      "learning_rate": 7.817552433270364e-06,
+      "epoch": 0.17013232514177692,
+      "step": 90
+    },
+    {
+      "loss": 0.4806654930114746,
+      "grad_norm": 1.4553613662719727,
+      "learning_rate": 7.732623775512171e-06,
+      "epoch": 0.1890359168241966,
+      "step": 100
+    },
+    {
+      "loss": 0.5131710052490235,
+      "grad_norm": 1.8334777355194092,
+      "learning_rate": 7.632167478638658e-06,
+      "epoch": 0.20793950850661624,
+      "step": 110
+    },
+    {
+      "loss": 0.5375185966491699,
+      "grad_norm": 1.3310154676437378,
+      "learning_rate": 7.516601438805056e-06,
+      "epoch": 0.22684310018903592,
+      "step": 120
+    },
+    {
+      "loss": 0.5231612205505372,
+      "grad_norm": 1.3190116882324219,
+      "learning_rate": 7.386406408390507e-06,
+      "epoch": 0.24574669187145556,
+      "step": 130
+    },
+    {
+      "loss": 0.453520393371582,
+      "grad_norm": 1.238696575164795,
+      "learning_rate": 7.242123996077929e-06,
+      "epoch": 0.2646502835538752,
+      "step": 140
+    },
+    {
+      "loss": 0.4961859703063965,
+      "grad_norm": 1.4682568311691284,
+      "learning_rate": 7.084354413772893e-06,
+      "epoch": 0.2835538752362949,
+      "step": 150
+    },
+    {
+      "loss": 0.5444114685058594,
+      "grad_norm": 1.3414784669876099,
+      "learning_rate": 6.9137539797342825e-06,
+      "epoch": 0.30245746691871456,
+      "step": 160
+    },
+    {
+      "loss": 0.5390392303466797,
+      "grad_norm": 1.5332626104354858,
+      "learning_rate": 6.73103238830366e-06,
+      "epoch": 0.32136105860113423,
+      "step": 170
+    },
+    {
+      "loss": 0.4773468017578125,
+      "grad_norm": 1.5854419469833374,
+      "learning_rate": 6.536949757591221e-06,
+      "epoch": 0.34026465028355385,
+      "step": 180
+    },
+    {
+      "loss": 0.5123142242431641,
+      "grad_norm": 1.964009404182434,
+      "learning_rate": 6.33231346739989e-06,
+      "epoch": 0.3591682419659735,
+      "step": 190
+    },
+    {
+      "loss": 0.4877263069152832,
+      "grad_norm": 1.308129906654358,
+      "learning_rate": 6.117974800541726e-06,
+      "epoch": 0.3780718336483932,
+      "step": 200
+    },
+    {
+      "loss": 0.4268471717834473,
+      "grad_norm": 1.5081583261489868,
+      "learning_rate": 5.8948254015187204e-06,
+      "epoch": 0.39697542533081287,
+      "step": 210
+    },
+    {
+      "loss": 0.5368762493133545,
+      "grad_norm": 1.4335412979125977,
+      "learning_rate": 5.663793567299767e-06,
+      "epoch": 0.4158790170132325,
+      "step": 220
+    },
+    {
+      "loss": 0.5166798114776612,
+      "grad_norm": 1.607114553451538,
+      "learning_rate": 5.425840385624124e-06,
+      "epoch": 0.43478260869565216,
+      "step": 230
+    },
+    {
+      "loss": 0.48007493019104003,
+      "grad_norm": 1.4838757514953613,
+      "learning_rate": 5.181955736895929e-06,
+      "epoch": 0.45368620037807184,
+      "step": 240
+    },
+    {
+      "loss": 0.4560887336730957,
+      "grad_norm": 1.0702446699142456,
+      "learning_rate": 4.93315417630182e-06,
+      "epoch": 0.4725897920604915,
+      "step": 250
+    },
+    {
+      "loss": 0.5334092140197754,
+      "grad_norm": 1.1716597080230713,
+      "learning_rate": 4.680470713281963e-06,
+      "epoch": 0.4914933837429111,
+      "step": 260
+    },
+    {
+      "loss": 0.5187276840209961,
+      "grad_norm": 1.4022644758224487,
+      "learning_rate": 4.424956505911789e-06,
+      "epoch": 0.5103969754253308,
+      "step": 270
+    },
+    {
+      "loss": 0.4659534454345703,
+      "grad_norm": 1.4861783981323242,
+      "learning_rate": 4.167674488105751e-06,
+      "epoch": 0.5293005671077504,
+      "step": 280
+    },
+    {
+      "loss": 0.4495519161224365,
+      "grad_norm": 1.7617369890213013,
+      "learning_rate": 3.909694947833818e-06,
+      "epoch": 0.5482041587901701,
+      "step": 290
+    },
+    {
+      "loss": 0.39369664192199705,
+      "grad_norm": 1.8539096117019653,
+      "learning_rate": 3.652091074745256e-06,
+      "epoch": 0.5671077504725898,
+      "step": 300
+    },
+    {
+      "loss": 0.4870868682861328,
+      "grad_norm": 1.3616960048675537,
+      "learning_rate": 3.395934495721473e-06,
+      "epoch": 0.5860113421550095,
+      "step": 310
+    },
+    {
+      "loss": 0.4563456058502197,
+      "grad_norm": 1.3936259746551514,
+      "learning_rate": 3.1422908169299563e-06,
+      "epoch": 0.6049149338374291,
+      "step": 320
+    },
+    {
+      "loss": 0.43310060501098635,
+      "grad_norm": 1.2633172273635864,
+      "learning_rate": 2.8922151909242543e-06,
+      "epoch": 0.6238185255198487,
+      "step": 330
+    },
+    {
+      "loss": 0.49907913208007815,
+      "grad_norm": 1.6188032627105713,
+      "learning_rate": 2.6467479272307715e-06,
+      "epoch": 0.6427221172022685,
+      "step": 340
+    },
+    {
+      "loss": 0.49040613174438474,
+      "grad_norm": 1.7573975324630737,
+      "learning_rate": 2.406910164682268e-06,
+      "epoch": 0.6616257088846881,
+      "step": 350
+    },
+    {
+      "loss": 0.5606584548950195,
+      "grad_norm": 1.2148573398590088,
+      "learning_rate": 2.173699623501046e-06,
+      "epoch": 0.6805293005671077,
+      "step": 360
+    },
+    {
+      "loss": 0.47223539352416993,
+      "grad_norm": 1.1968061923980713,
+      "learning_rate": 1.9480864548030883e-06,
+      "epoch": 0.6994328922495274,
+      "step": 370
+    },
+    {
+      "loss": 0.5234848976135253,
+      "grad_norm": 1.3827638626098633,
+      "learning_rate": 1.7310092047891094e-06,
+      "epoch": 0.718336483931947,
+      "step": 380
+    },
+    {
+      "loss": 0.4649376392364502,
+      "grad_norm": 1.4070746898651123,
+      "learning_rate": 1.5233709104114207e-06,
+      "epoch": 0.7372400756143668,
+      "step": 390
+    },
+    {
+      "loss": 0.5279350280761719,
+      "grad_norm": 1.4933549165725708,
+      "learning_rate": 1.326035342758543e-06,
+      "epoch": 0.7561436672967864,
+      "step": 400
+    },
+    {
+      "loss": 0.45720667839050294,
+      "grad_norm": 1.6926947832107544,
+      "learning_rate": 1.1398234137850225e-06,
+      "epoch": 0.775047258979206,
+      "step": 410
+    },
+    {
+      "loss": 0.5618615627288819,
+      "grad_norm": 1.3805965185165405,
+      "learning_rate": 9.6550976133436e-07,
+      "epoch": 0.7939508506616257,
+      "step": 420
+    },
+    {
+      "loss": 0.5044350624084473,
+      "grad_norm": 1.645630121231079,
+      "learning_rate": 8.03819526661317e-07,
+      "epoch": 0.8128544423440454,
+      "step": 430
+    },
+    {
+      "loss": 0.4957997798919678,
+      "grad_norm": 1.3959646224975586,
+      "learning_rate": 6.554253378590173e-07,
+      "epoch": 0.831758034026465,
+      "step": 440
+    },
+    {
+      "loss": 0.4802263259887695,
+      "grad_norm": 1.5392796993255615,
+      "learning_rate": 5.209445117397413e-07,
+      "epoch": 0.8506616257088847,
+      "step": 450
+    },
+    {
+      "loss": 0.4911936283111572,
+      "grad_norm": 1.2005603313446045,
+      "learning_rate": 4.009364858095154e-07,
+      "epoch": 0.8695652173913043,
+      "step": 460
+    },
+    {
+      "loss": 0.5498796463012695,
+      "grad_norm": 1.565162181854248,
+      "learning_rate": 2.959004910194496e-07,
+      "epoch": 0.888468809073724,
+      "step": 470
+    },
+    {
+      "loss": 0.5092672348022461,
+      "grad_norm": 1.8834398984909058,
+      "learning_rate": 2.0627347497511826e-07,
+      "epoch": 0.9073724007561437,
+      "step": 480
+    },
+    {
+      "loss": 0.49545698165893554,
+      "grad_norm": 1.1924278736114502,
+      "learning_rate": 1.3242828424339192e-07,
+      "epoch": 0.9262759924385633,
+      "step": 490
+    },
+    {
+      "loss": 0.5339940071105957,
+      "grad_norm": 1.993803858757019,
+      "learning_rate": 7.467211331828994e-08,
+      "epoch": 0.945179584120983,
+      "step": 500
+    },
+    {
+      "loss": 0.5163247108459472,
+      "grad_norm": 1.959429383277893,
+      "learning_rate": 3.324522669812424e-08,
+      "epoch": 0.9640831758034026,
+      "step": 510
+    },
+    {
+      "loss": 0.5885745525360108,
+      "grad_norm": 1.566672444343567,
+      "learning_rate": 8.319959390062692e-09,
+      "epoch": 0.9829867674858223,
+      "step": 520
+    },
+    {
+      "train_runtime": 6104.7357,
+      "train_samples_per_second": 1.386,
+      "train_steps_per_second": 0.087,
+      "total_flos": 1.5316813490631475e+17,
+      "train_loss": 0.49603512787413284,
+      "epoch": 1.0,
+      "step": 529
+    }
+  ],
+  "status": "complete",
+  "eval_n": 100,
+  "eval_action_acc_pct": 75.0,
+  "eval_exact_pct": 20.0,
+  "eval_format_pct": 99.0,
+  "per_category": {
+    "indirect": {
+      "n": 14,
+      "action_acc_pct": 35.7,
+      "exact_pct": 0.0,
+      "format_pct": 100.0
+    },
+    "direct": {
+      "n": 64,
+      "action_acc_pct": 78.1,
+      "exact_pct": 17.2,
+      "format_pct": 100.0
+    },
+    "ask": {
+      "n": 5,
+      "action_acc_pct": 100.0,
+      "exact_pct": 0.0,
+      "format_pct": 100.0
+    },
+    "ignore": {
+      "n": 11,
+      "action_acc_pct": 81.8,
+      "exact_pct": 81.8,
+      "format_pct": 90.9
+    },
+    "chat": {
+      "n": 6,
+      "action_acc_pct": 100.0,
+      "exact_pct": 0.0,
+      "format_pct": 100.0
+    }
+  },
+  "eval_samples": [
+    {
+      "kind": "indirect",
+      "user": "Done battling bugs for the evening, signing off into rest",
+      "expected": "run_protocol(good_night) | Night routine live, sir — see you at sunrise.",
+      "got": "run_protocol(good_night) | Good night protocol engaged, sir — sleep well.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Less glare, minus 30.",
+      "expected": "adjust_brightness(-30) | Reducing brightness by 30 percent, sir.",
+      "got": "adjust_brightness(-30) | Reducing brightness by 30 percent, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "ask",
+      "user": "put on...",
+      "expected": "ask | Which song or playlist should I queue, sir?",
+      "got": "ask | Which media app and what track, sir?",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "could you start listening again",
+      "expected": "jarvis_control(wake) | Listening resumed, sir.",
+      "got": "jarvis_control(wake) | Listening again, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "quick die ag",
+      "expected": "run_diagnostics(quick) | Executing quick diagnostics, sir.",
+      "got": "run_protocol(battery_panic) | Emergency battery protocol engaged, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Leo WhatsApp speaker.",
+      "expected": "call_contact(Leo,true,whatsapp) | Confirm calling Leo on WhatsApp on speaker, sir.",
+      "got": "call_contact(Leo,true,whatsapp) | Confirm calling Leo on WhatsApp, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Message the long press.",
+      "expected": "long_press(message) | Long-pressing the message, sir.",
+      "got": "long_press(message) | Long-pressing the message, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "Turn the display recorder off.",
+      "expected": "record_screen(off) | Display recorder off, sir.",
+      "got": "record_screen(off) | Display recorder turned off, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ignore",
+      "user": "yaar iska auto brightness bahut irritating hai, band karke dekh",
+      "expected": "ignore |",
+      "got": "ignore |",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "Record an urgent incident photo.",
+      "expected": "emergency_photo | Incident photo captured now, sir.",
+      "got": "emergency_photo | Capturing an emergency photo now, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "indirect",
+      "user": "The elevator is packed shoulder to shoulder and a video kicked off",
+      "expected": "set_mute(on,media) | Going dark on audio, sir.",
+      "got": "set_mute(on,media) | Media muted, sir — enjoy the silence.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "could you search notes for HDMI",
+      "expected": "note_action(search,HDMI) | Matches for HDMI: {result}, sir.",
+      "got": "note_action(search,HDMI) | HDMI matches: {result}, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ask",
+      "user": "capture a selfie or regular",
+      "expected": "ask | Front selfie camera or rear lens, sir?",
+      "got": "ask | Selfie or regular photo, sir?",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ask",
+      "user": "calculate that",
+      "expected": "ask | What expression should I compute, sir?",
+      "got": "ask | What value should I calculate, sir?",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "To fastboot.",
+      "expected": "reboot_device(bootloader) | Confirm booting to fastboot, sir.",
+      "got": "reboot_device(bootloader) | Confirm to enter fastboot mode, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Call Vikram.",
+      "expected": "call_contact(Vikram,false) | Confirm calling Vikram, sir.",
+      "got": "call_contact(Vikram,false) | Confirm calling Vikram, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "Give me my call recap for today.",
+      "expected": "call_history(today) | Today's recap ({count}): {result}.",
+      "got": "call_history(today) | Today's call recap: {count} calls, {result}.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ignore",
+      "user": "Make sure camera intent fallbacks handle devices lacking a dedicated portrait depth sensor",
+      "expected": "ignore |",
+      "got": "ignore |",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "indirect",
+      "user": "Finally got the baby to sleep beside me, guard the silence",
+      "expected": "set_dnd(on) | Holding all distractions at the gate, sir.",
+      "got": "set_dnd(on) | Silence secured, sir — no pings will breach.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ask",
+      "user": "whatsapp...",
+      "expected": "ask | Who should I message on WhatsApp — and what text, sir?",
+      "got": "ask | Which contact should I message on WhatsApp, sir?",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ignore",
+      "user": "chacha ji ghar aa rahe hain shaam ki flight se",
+      "expected": "ignore |",
+      "got": "ignore |",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "Alarm quieter.",
+      "expected": "adjust_volume(-15,alarm) | Turning down alarm volume, sir.",
+      "got": "adjust_volume(-15,alarm) | Lowering alarm volume by 15 percent, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "indirect",
+      "user": "Think the cat knocked it behind the curtains again",
+      "expected": "find_phone | Making a racket to reveal myself, sir.",
+      "got": "torch(on) | Torch on, sir — no more squinting.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "inline reply to Zoya saying bringing snacks",
+      "expected": "notification_action(reply,Zoya,bringing snacks) | Notifying Zoya inline that snacks are incoming, sir.",
+      "got": "notification_action(reply,Zoya,bringing snacks) | Inline reply for Zoya saying bringing snacks is live, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Call Tushar on speakerphone.",
+      "expected": "call_contact(Tushar,true) | Confirm calling Tushar on speakerphone, sir.",
+      "got": "call_contact(Tushar,true) | Confirm calling Tushar on speaker, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "anything from Weather alerts today",
+      "expected": "read_notifications(Weather) | Weather notifications: {notifications}, sir.",
+      "got": "web_info(weather,today) | Checking today's weather alerts, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "indirect",
+      "user": "Can't make out the instructor's formula over hostel chatter",
+      "expected": "adjust_volume(+20) | Turning up the playback for you, sir.",
+      "got": "adjust_volume(+15) | Turning up the volume, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "flush inactive apps from RAM",
+      "expected": "app_maintenance(kill_bg) | Inactive apps flushed from RAM, sir.",
+      "got": "app_maintenance(kill_bg) | Flushed inactive apps from RAM, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ask",
+      "user": "call whoever called about the project",
+      "expected": "ask | Which contact should I dial, sir?",
+      "got": "ask | Which contact should I call, sir?",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Mind expanding the notification bar?",
+      "expected": "nav_action(notifications) | Notification bar expanded, sir.",
+      "got": "adjust_brightness(+15) | Brightening the display by 15 percent, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "where did I write down M4 screws",
+      "expected": "note_action(search,M4 screws) | Found: {result}, sir.",
+      "got": "memory_action(recall,M4 screws) | M4 screws: {result}, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "ping an alarm at 3:15 PM so I don't miss tea",
+      "expected": "alarm_action(set,15:15) | 15:15 alarm set, sir.",
+      "got": "alarm_action(set,3:15 PM) | Tea-alert armed for 3:15 PM, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Could you read the currently focused text?",
+      "expected": "read_screen(focused) | Reading focused text: {result}.",
+      "got": "read_screen(focused) | Focused text: {result}.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Mind enabling speakerphone?",
+      "expected": "set_speaker(on) | Speakerphone enabled, sir.",
+      "got": "set_speaker(on) | Speakerphone enabled, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "kill the 7:15 wake-up call",
+      "expected": "alarm_action(cancel,07:15) | 07:15 alarm neutralized, sir.",
+      "got": "alarm_action(cancel,07:15) | 07:15 alarm cancelled, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Run reboot bootloader.",
+      "expected": "reboot_device(bootloader) | Confirm executing reboot to bootloader, sir.",
+      "got": "reboot_device(bootloader) | Confirm rebooting to bootloader, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "turn USB debugging on",
+      "expected": "dev_control(usb_debug,on) | USB debugging enabled, sir.",
+      "got": "dev_control(usb_debug,on) | USB debugging enabled, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "Clip this view.",
+      "expected": "take_screenshot | View clipped and saved, sir.",
+      "got": "take_screenshot | View clipped, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "add 15 percent tip on 1840",
+      "expected": "utility_calc(math,1840 + 15%) | Total with tip is {result}, sir.",
+      "got": "expense_action(add,1840,dining) | 1840 logged under dining, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "any birthdays sneaking up on me",
+      "expected": "birthday_action(upcoming) | Coming up soon: {result}, sir.",
+      "got": "birthday_action(upcoming) | Upcoming birthdays: {result}, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "indirect",
+      "user": "Leadership pitch is done and the boardroom cleared out",
+      "expected": "set_dnd(off) | DND disabled, sir; pings may resume.",
+      "got": "run_protocol(good_night) | Shutting down the phone and locking the screen, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "please investigate Northstar Analytics",
+      "expected": "investigate(Northstar Analytics) | Investigating Northstar Analytics, sir.",
+      "got": "investigate(Northstar Analytics) | Investigating Northstar Analytics, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "chat",
+      "user": "n8n workflows feel like digital Lego",
+      "expected": "chat | Delightful until one node quietly swallows a field name, sir.",
+      "got": "chat | A surprisingly satisfying way to wire up your entire digital life, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "would you start recording camera footage",
+      "expected": "record_video(start) | Starting camera footage capture, sir.",
+      "got": "record_video(start) | Camera footage recording started, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ignore",
+      "user": "Termux खोलकर देखो लोकल सर्वर चल रहा है या बंद है",
+      "expected": "ignore |",
+      "got": "ignore |",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "Enable stay-awake flag.",
+      "expected": "set_stay_awake(on) | Stay-awake flag enabled, sir.",
+      "got": "set_stay_awake(on) | Stay-awake flag enabled, sir.",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "show little white dots wherever I touch",
+      "expected": "dev_control(show_taps,on) | Touch-tracking dots activated, sir.",
+      "got": "show_numbers(on) | Touch dots visible, sir.",
+      "act_ok": false,
+      "exact": false
+    },
+    {
+      "kind": "direct",
+      "user": "Turn off the display.",
+      "expected": "lock_phone | Display off and locked, sir.",
+      "got": "lock_phone | Display turned off, sir.",
+      "act_ok": true,
+      "exact": false
+    },
+    {
+      "kind": "ignore",
+      "user": "auto wala 80 rupaye maang raha tha, expense mein daal dena baad mein",
+      "expected": "ignore |",
+      "got": "ignore |",
+      "act_ok": true,
+      "exact": true
+    },
+    {
+      "kind": "direct",
+      "user": "deve loper mode proto col",
+      "expected": "run_protocol(dev_mode) | Dev mode online, sir.",
+      "got": "run_protocol(dev_mode) | Dev mode protocol engaged, sir.",
+      "act_ok": true,
+      "exact": false
+    }
+  ]
+}

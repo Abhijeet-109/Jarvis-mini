@@ -3,6 +3,7 @@ package com.jarvis.assistant.di
 import android.app.KeyguardManager
 import android.content.Context
 import com.jarvis.assistant.brain.BlockedAppsStore
+import com.jarvis.assistant.brain.LiteRtLmPlannerEngine
 import com.jarvis.assistant.calls.FavoritesStore
 import com.jarvis.assistant.calls.HeadsetAndRideModeManager
 import com.jarvis.assistant.calls.LocalContactsLoader
@@ -88,6 +89,11 @@ class AppContainer(
     },
     val backendConfigStore: BackendConfigStore? = context?.let { KeystoreBackendConfigStore(it) },
     val backendClient: JarvisBackendClient? = HttpJarvisBackendClient(),
+    val liteRtLmPlannerEngine: LiteRtLmPlannerEngine? = context?.let { LiteRtLmPlannerEngine(it) },
+    val debugLogger: com.jarvis.assistant.diagnostics.ConversationDebugLogger? = context?.let {
+        com.jarvis.assistant.diagnostics.ConversationDebugLogger(it)
+    },
+    private val appContext: Context? = context?.applicationContext,
     val reminderScheduler: TaskReminderScheduler? = context?.let { TaskReminderScheduler(it) },
     val historyRepository: HistoryRepository? = context?.let {
         RoomHistoryRepository(JarvisDatabase.getInstance(it).historyDao())
@@ -171,11 +177,15 @@ class AppContainer(
                     com.jarvis.assistant.control.UnlockWakeActivity.launch(ctx, pin, cb)
                 }
             },
+            localLlmEngine = liteRtLmPlannerEngine,
+            debugLogger = debugLogger,
+            appContext = appContext,
         )
     }
 
     fun release() {
         voiceCoordinator.release()
+        liteRtLmPlannerEngine?.unload()
         wakeWordEngine?.release()
         speechToTextEngine?.destroy()
         textToSpeechEngine?.shutdown()

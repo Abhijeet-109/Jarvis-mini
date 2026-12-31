@@ -1,0 +1,17 @@
+{
+  "id": "abhijeetlahade109/jarvis-v3-gemma4-ep3-surgical",
+  "title": "Jarvis v3 Gemma4 Ep3 Surgical",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "abhijeetlahade109/jarvis-dataset-v3-ep3-surgical",
+    "abhijeetlahade109/jarvis-v3-adapter-gemma4-ep2-masked"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

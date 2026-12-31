@@ -1,0 +1,21 @@
+{
+    "competition_sources":  [
+
+                            ],
+    "id":  "abhijeetlahade109/jarvis-v3-gemma4-ep2-2xt4",
+    "enable_gpu":  true,
+    "kernel_type":  "script",
+    "kernel_sources":  [
+
+                       ],
+    "dataset_sources":  [
+                            "abhijeetlahade109/jarvis-dataset-v3-ep2",
+                            "abhijeetlahade109/jarvis-v3-adapter-gemma4"
+                        ],
+    "enable_tpu":  false,
+    "is_private":  true,
+    "enable_internet":  true,
+    "language":  "python",
+    "title":  "Jarvis v3 Gemma4 Ep2 2xT4",
+    "code_file":  "train.py"
+}

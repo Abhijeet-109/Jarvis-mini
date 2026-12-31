@@ -1,0 +1,2309 @@
+{
+  "generated_at": "2026-12-30 17:29 IST",
+  "model_tag": "gemma4_ep3_surgical",
+  "completed": 100,
+  "errors_count": 0,
+  "avg_ms": 17895,
+  "median_ms": 17030,
+  "sklearn": {
+    "n": 100,
+    "exact_accuracy": 0.62,
+    "tool_accuracy": 0.67,
+    "tool_precision_macro": 0.6077,
+    "tool_recall_macro": 0.5867,
+    "tool_f1_macro": 0.5768,
+    "tool_precision_weighted": 0.6966,
+    "tool_recall_weighted": 0.67,
+    "tool_f1_weighted": 0.653,
+    "coarse_accuracy": 0.8,
+    "coarse_f1_macro": 0.7015,
+    "coarse_report": "              precision    recall  f1-score   support\n\n      action       0.97      0.80      0.87        74\n         ask       0.31      0.83      0.45         6\n        chat       0.57      1.00      0.73         4\n      ignore       0.75      0.75      0.75        16\n\n    accuracy                           0.80       100\n   macro avg       0.65      0.85      0.70       100\nweighted avg       0.88      0.80      0.82       100\n",
+    "format_pct": 95.0,
+    "by_category": {
+      "Direct": {
+        "n": 58,
+        "exact_acc_pct": 58.6,
+        "tool_acc_pct": 65.5,
+        "fmt_pct": 96.6,
+        "pass_exact": 34,
+        "pass_tool": 38
+      },
+      "Indirect": {
+        "n": 12,
+        "exact_acc_pct": 33.3,
+        "tool_acc_pct": 50.0,
+        "fmt_pct": 100.0,
+        "pass_exact": 4,
+        "pass_tool": 6
+      },
+      "Ignore": {
+        "n": 10,
+        "exact_acc_pct": 60.0,
+        "tool_acc_pct": 60.0,
+        "fmt_pct": 100.0,
+        "pass_exact": 6,
+        "pass_tool": 6
+      },
+      "Non-English": {
+        "n": 6,
+        "exact_acc_pct": 100.0,
+        "tool_acc_pct": 100.0,
+        "fmt_pct": 100.0,
+        "pass_exact": 6,
+        "pass_tool": 6
+      },
+      "Ask": {
+        "n": 6,
+        "exact_acc_pct": 83.3,
+        "tool_acc_pct": 83.3,
+        "fmt_pct": 83.3,
+        "pass_exact": 5,
+        "pass_tool": 5
+      },
+      "Chat": {
+        "n": 4,
+        "exact_acc_pct": 100.0,
+        "tool_acc_pct": 100.0,
+        "fmt_pct": 50.0,
+        "pass_exact": 4,
+        "pass_tool": 4
+      },
+      "STT": {
+        "n": 4,
+        "exact_acc_pct": 75.0,
+        "tool_acc_pct": 75.0,
+        "fmt_pct": 100.0,
+        "pass_exact": 3,
+        "pass_tool": 3
+      }
+    },
+    "top_confusions": [
+      {
+        "expected": "media_control",
+        "predicted": "ask",
+        "count": 2
+      },
+      {
+        "expected": "note_action",
+        "predicted": "ask",
+        "count": 2
+      },
+      {
+        "expected": "ignore",
+        "predicted": "jarvis_control",
+        "count": 2
+      },
+      {
+        "expected": "ignore",
+        "predicted": "chat",
+        "count": 2
+      },
+      {
+        "expected": "unlock_phone",
+        "predicted": "lock_phone",
+        "count": 1
+      },
+      {
+        "expected": "take_screenshot",
+        "predicted": "tap",
+        "count": 1
+      },
+      {
+        "expected": "set_mute",
+        "predicted": "ask",
+        "count": 1
+      },
+      {
+        "expected": "nav_action",
+        "predicted": "ask",
+        "count": 1
+      },
+      {
+        "expected": "nav_action",
+        "predicted": "tap",
+        "count": 1
+      },
+      {
+        "expected": "dev_control",
+        "predicted": "set_dnd",
+        "count": 1
+      },
+      {
+        "expected": "clipboard_action",
+        "predicted": "ask",
+        "count": 1
+      },
+      {
+        "expected": "take_photo",
+        "predicted": "tap",
+        "count": 1
+      },
+      {
+        "expected": "alarm_action",
+        "predicted": "ask",
+        "count": 1
+      },
+      {
+        "expected": "list_action",
+        "predicted": "ask",
+        "count": 1
+      },
+      {
+        "expected": "memory_action",
+        "predicted": "ignore",
+        "count": 1
+      },
+      {
+        "expected": "utility_calc",
+        "predicted": "ignore",
+        "count": 1
+      },
+      {
+        "expected": "app_maintenance",
+        "predicted": "ask",
+        "count": 1
+      },
+      {
+        "expected": "run_diagnostics",
+        "predicted": "run_protocol",
+        "count": 1
+      },
+      {
+        "expected": "web_info",
+        "predicted": "ignore",
+        "count": 1
+      },
+      {
+        "expected": "run_protocol",
+        "predicted": "jarvis_protocol",
+        "count": 1
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": 1,
+      "category": "Direct",
+      "command": "Lock my phone",
+      "expected": [
+        "lock_phone"
+      ],
+      "note": "lock_phone",
+      "ms": 27232,
+      "tokens": 10,
+      "tps": 0.37,
+      "error": "",
+      "raw_line": "lock_phone | Phone locked, sir.",
+      "act": "lock_phone",
+      "rep": "Phone locked, sir.",
+      "pred_tool": "lock_phone",
+      "exp_tool": "lock_phone",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 2,
+      "category": "Direct",
+      "command": "Unlock my phone",
+      "expected": [
+        "unlock_phone"
+      ],
+      "note": "unlock_phone opposite pair",
+      "ms": 30724,
+      "tokens": 10,
+      "tps": 0.33,
+      "error": "",
+      "raw_line": "lock_phone | Phone locked, sir.",
+      "act": "lock_phone",
+      "rep": "Phone locked, sir.",
+      "pred_tool": "lock_phone",
+      "exp_tool": "unlock_phone",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 3,
+      "category": "Direct",
+      "command": "Take a screenshot",
+      "expected": [
+        "take_screenshot"
+      ],
+      "note": "take_screenshot",
+      "ms": 22543,
+      "tokens": 11,
+      "tps": 0.49,
+      "error": "",
+      "raw_line": "tap(screenshot) | Screenshot taken, sir.",
+      "act": "tap(screenshot)",
+      "rep": "Screenshot taken, sir.",
+      "pred_tool": "tap",
+      "exp_tool": "take_screenshot",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 4,
+      "category": "Direct",
+      "command": "Start screen recording",
+      "expected": [
+        "record_screen(on)"
+      ],
+      "note": "record_screen on",
+      "ms": 29487,
+      "tokens": 14,
+      "tps": 0.47,
+      "error": "",
+      "raw_line": "record_screen(start) | Screen recording started, sir.",
+      "act": "record_screen(start)",
+      "rep": "Screen recording started, sir.",
+      "pred_tool": "record_screen",
+      "exp_tool": "record_screen",
+      "exact_ok": false,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 5,
+      "category": "Direct",
+      "command": "Stop recording the screen",
+      "expected": [
+        "record_screen(off)"
+      ],
+      "note": "record_screen off",
+      "ms": 19256,
+      "tokens": 13,
+      "tps": 0.68,
+      "error": "",
+      "raw_line": "record_screen(stop) | Recording stopped, sir.",
+      "act": "record_screen(stop)",
+      "rep": "Recording stopped, sir.",
+      "pred_tool": "record_screen",
+      "exp_tool": "record_screen",
+      "exact_ok": false,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 6,
+      "category": "Direct",
+      "command": "Set brightness to 40 percent",
+      "expected": [
+        "set_brightness(40)"
+      ],
+      "note": "set_brightness exact",
+      "ms": 20179,
+      "tokens": 20,
+      "tps": 0.99,
+      "error": "",
+      "raw_line": "set_brightness(40) | Brightness set to 40 percent, sir.",
+      "act": "set_brightness(40)",
+      "rep": "Brightness set to 40 percent, sir.",
+      "pred_tool": "set_brightness",
+      "exp_tool": "set_brightness",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 7,
+      "category": "Direct",
+      "command": "Increase brightness by 20",
+      "expected": [
+        "adjust_brightness(+20)"
+      ],
+      "note": "adjust_brightness +",
+      "ms": 16571,
+      "tokens": 19,
+      "tps": 1.15,
+      "error": "",
+      "raw_line": "adjust_brightness(+20) | Increasing brightness by 20 percent, sir.",
+      "act": "adjust_brightness(+20)",
+      "rep": "Increasing brightness by 20 percent, sir.",
+      "pred_tool": "adjust_brightness",
+      "exp_tool": "adjust_brightness",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 8,
+      "category": "Direct",
+      "command": "Turn auto brightness off",
+      "expected": [
+        "set_auto_brightness(off)"
+      ],
+      "note": "auto brightness off",
+      "ms": 16515,
+      "tokens": 16,
+      "tps": 0.97,
+      "error": "",
+      "raw_line": "set_auto_brightness(off) | Auto brightness off, sir.",
+      "act": "set_auto_brightness(off)",
+      "rep": "Auto brightness off, sir.",
+      "pred_tool": "set_auto_brightness",
+      "exp_tool": "set_auto_brightness",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 9,
+      "category": "Direct",
+      "command": "Turn night light on",
+      "expected": [
+        "set_display_mode(night_light,on)"
+      ],
+      "note": "display_mode night_light",
+      "ms": 21229,
+      "tokens": 20,
+      "tps": 0.94,
+      "error": "",
+      "raw_line": "set_display_mode(night_light,on) | Night light enabled, sir.",
+      "act": "set_display_mode(night_light,on)",
+      "rep": "Night light enabled, sir.",
+      "pred_tool": "set_display_mode",
+      "exp_tool": "set_display_mode",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 10,
+      "category": "Direct",
+      "command": "Turn the flashlight on",
+      "expected": [
+        "torch(on)"
+      ],
+      "note": "torch on",
+      "ms": 17044,
+      "tokens": 11,
+      "tps": 0.65,
+      "error": "",
+      "raw_line": "torch(on) | Torch on, sir.",
+      "act": "torch(on)",
+      "rep": "Torch on, sir.",
+      "pred_tool": "torch",
+      "exp_tool": "torch",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 11,
+      "category": "Direct",
+      "command": "Mute media playback",
+      "expected": [
+        "set_mute(on,media)"
+      ],
+      "note": "mute media",
+      "ms": 28464,
+      "tokens": 14,
+      "tps": 0.49,
+      "error": "",
+      "raw_line": "ask | Which media app, sir — Spotify or Gaana?",
+      "act": "ask",
+      "rep": "Which media app, sir — Spotify or Gaana?",
+      "pred_tool": "ask",
+      "exp_tool": "set_mute",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 12,
+      "category": "Direct",
+      "command": "Unmute the mic",
+      "expected": [
+        "set_mute(off,mic)"
+      ],
+      "note": "unmute mic",
+      "ms": 22109,
+      "tokens": 16,
+      "tps": 0.72,
+      "error": "",
+      "raw_line": "set_mute(off,mic) | Mic unmuted, sir.",
+      "act": "set_mute(off,mic)",
+      "rep": "Mic unmuted, sir.",
+      "pred_tool": "set_mute",
+      "exp_tool": "set_mute",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 13,
+      "category": "Direct",
+      "command": "Set volume to 50 percent",
+      "expected": [
+        "set_volume(50)",
+        "set_volume(50,media)"
+      ],
+      "note": "set_volume",
+      "ms": 17569,
+      "tokens": 19,
+      "tps": 1.08,
+      "error": "",
+      "raw_line": "set_volume(50) | Volume set to 50 percent, sir.",
+      "act": "set_volume(50)",
+      "rep": "Volume set to 50 percent, sir.",
+      "pred_tool": "set_volume",
+      "exp_tool": "set_volume",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 14,
+      "category": "Direct",
+      "command": "Turn alarm volume down by 15",
+      "expected": [
+        "adjust_volume(-15,alarm)"
+      ],
+      "note": "adjust_volume stream",
+      "ms": 16313,
+      "tokens": 23,
+      "tps": 1.41,
+      "error": "",
+      "raw_line": "adjust_volume(-15,alarm) | Turning down alarm volume by 15 percent, sir.",
+      "act": "adjust_volume(-15,alarm)",
+      "rep": "Turning down alarm volume by 15 percent, sir.",
+      "pred_tool": "adjust_volume",
+      "exp_tool": "adjust_volume",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 15,
+      "category": "Direct",
+      "command": "Switch phone to vibrate",
+      "expected": [
+        "set_ringer(vibrate)"
+      ],
+      "note": "ringer vibrate",
+      "ms": 16217,
+      "tokens": 16,
+      "tps": 0.99,
+      "error": "",
+      "raw_line": "set_ringer(vibrate) | Phone switched to vibrate, sir.",
+      "act": "set_ringer(vibrate)",
+      "rep": "Phone switched to vibrate, sir.",
+      "pred_tool": "set_ringer",
+      "exp_tool": "set_ringer",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 16,
+      "category": "Direct",
+      "command": "Enable do not disturb",
+      "expected": [
+        "set_dnd(on)"
+      ],
+      "note": "dnd on",
+      "ms": 18780,
+      "tokens": 16,
+      "tps": 0.85,
+      "error": "",
+      "raw_line": "set_dnd(on) | Do Not Disturb enabled, sir.",
+      "act": "set_dnd(on)",
+      "rep": "Do Not Disturb enabled, sir.",
+      "pred_tool": "set_dnd",
+      "exp_tool": "set_dnd",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 17,
+      "category": "Direct",
+      "command": "Turn speakerphone on",
+      "expected": [
+        "set_speaker(on)"
+      ],
+      "note": "speaker on",
+      "ms": 16334,
+      "tokens": 14,
+      "tps": 0.86,
+      "error": "",
+      "raw_line": "set_speaker(on) | Speakerphone live, sir.",
+      "act": "set_speaker(on)",
+      "rep": "Speakerphone live, sir.",
+      "pred_tool": "set_speaker",
+      "exp_tool": "set_speaker",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 18,
+      "category": "Direct",
+      "command": "Call Mom on speaker",
+      "expected": [
+        "call_contact(Mom,true)",
+        "call_contact(Mom,true,phone)"
+      ],
+      "note": "call speaker true",
+      "ms": 15810,
+      "tokens": 18,
+      "tps": 1.14,
+      "error": "",
+      "raw_line": "call_contact(Mom,false) | Confirm calling Mom on speaker, sir.",
+      "act": "call_contact(Mom,false)",
+      "rep": "Confirm calling Mom on speaker, sir.",
+      "pred_tool": "call_contact",
+      "exp_tool": "call_contact",
+      "exact_ok": false,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 19,
+      "category": "Direct",
+      "command": "Call Rahul on WhatsApp",
+      "expected": [
+        "call_contact(Rahul,false,whatsapp)"
+      ],
+      "note": "call whatsapp",
+      "ms": 16807,
+      "tokens": 18,
+      "tps": 1.07,
+      "error": "",
+      "raw_line": "call_contact(Rahul,false) | Confirm calling Rahul on WhatsApp, sir.",
+      "act": "call_contact(Rahul,false)",
+      "rep": "Confirm calling Rahul on WhatsApp, sir.",
+      "pred_tool": "call_contact",
+      "exp_tool": "call_contact",
+      "exact_ok": false,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 20,
+      "category": "Direct",
+      "command": "Hang up the call",
+      "expected": [
+        "call_action(end)"
+      ],
+      "note": "call_action end",
+      "ms": 15873,
+      "tokens": 13,
+      "tps": 0.82,
+      "error": "",
+      "raw_line": "call_action(end) | Call ended, sir.",
+      "act": "call_action(end)",
+      "rep": "Call ended, sir.",
+      "pred_tool": "call_action",
+      "exp_tool": "call_action",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 21,
+      "category": "Direct",
+      "command": "Show my missed calls",
+      "expected": [
+        "call_history(missed)"
+      ],
+      "note": "call_history missed",
+      "ms": 29150,
+      "tokens": 20,
+      "tps": 0.69,
+      "error": "",
+      "raw_line": "call_history(missed) | Missed calls: {count} — {result}.",
+      "act": "call_history(missed)",
+      "rep": "Missed calls: {count} — {result}.",
+      "pred_tool": "call_history",
+      "exp_tool": "call_history",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 22,
+      "category": "Direct",
+      "command": "Any notifications from WhatsApp",
+      "expected": [
+        "read_notifications(WhatsApp)",
+        "read_notifications(whatsapp)"
+      ],
+      "note": "read_notifications",
+      "ms": 16243,
+      "tokens": 15,
+      "tps": 0.92,
+      "error": "",
+      "raw_line": "read_notifications(WhatsApp) | Pulling WhatsApp alerts, sir.",
+      "act": "read_notifications(WhatsApp)",
+      "rep": "Pulling WhatsApp alerts, sir.",
+      "pred_tool": "read_notifications",
+      "exp_tool": "read_notifications",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 23,
+      "category": "Direct",
+      "command": "Open Spotify",
+      "expected": [
+        "open_app(Spotify)"
+      ],
+      "note": "open_app",
+      "ms": 16051,
+      "tokens": 13,
+      "tps": 0.81,
+      "error": "",
+      "raw_line": "open_app(Spotify) | Spotify opened, sir.",
+      "act": "open_app(Spotify)",
+      "rep": "Spotify opened, sir.",
+      "pred_tool": "open_app",
+      "exp_tool": "open_app",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 24,
+      "category": "Direct",
+      "command": "Close YouTube",
+      "expected": [
+        "close_app(YouTube)"
+      ],
+      "note": "close_app",
+      "ms": 15599,
+      "tokens": 13,
+      "tps": 0.83,
+      "error": "",
+      "raw_line": "close_app(YouTube) | YouTube closed, sir.",
+      "act": "close_app(YouTube)",
+      "rep": "YouTube closed, sir.",
+      "pred_tool": "close_app",
+      "exp_tool": "close_app",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 25,
+      "category": "Direct",
+      "command": "Go back",
+      "expected": [
+        "nav_action(back)"
+      ],
+      "note": "nav_action back",
+      "ms": 15354,
+      "tokens": 15,
+      "tps": 0.98,
+      "error": "",
+      "raw_line": "ask | Which screen or app should I go back from, sir?",
+      "act": "ask",
+      "rep": "Which screen or app should I go back from, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "nav_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 26,
+      "category": "Direct",
+      "command": "Pull down the notification bar",
+      "expected": [
+        "nav_action(notifications)"
+      ],
+      "note": "nav_action notifications",
+      "ms": 16430,
+      "tokens": 14,
+      "tps": 0.85,
+      "error": "",
+      "raw_line": "tap(notification_bar) | Notification bar opened, sir.",
+      "act": "tap(notification_bar)",
+      "rep": "Notification bar opened, sir.",
+      "pred_tool": "tap",
+      "exp_tool": "nav_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 27,
+      "category": "Direct",
+      "command": "Open quick settings",
+      "expected": [
+        "nav_action(quick_settings)"
+      ],
+      "note": "nav_action quick_settings",
+      "ms": 17533,
+      "tokens": 16,
+      "tps": 0.91,
+      "error": "",
+      "raw_line": "nav_action(quick_settings) | Quick settings opened, sir.",
+      "act": "nav_action(quick_settings)",
+      "rep": "Quick settings opened, sir.",
+      "pred_tool": "nav_action",
+      "exp_tool": "nav_action",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 28,
+      "category": "Direct",
+      "command": "Scroll down",
+      "expected": [
+        "scroll(down)"
+      ],
+      "note": "scroll down",
+      "ms": 16365,
+      "tokens": 11,
+      "tps": 0.67,
+      "error": "",
+      "raw_line": "scroll(down) | Scrolling down, sir.",
+      "act": "scroll(down)",
+      "rep": "Scrolling down, sir.",
+      "pred_tool": "scroll",
+      "exp_tool": "scroll",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 29,
+      "category": "Direct",
+      "command": "Turn WiFi off",
+      "expected": [
+        "set_connectivity(wifi,off)"
+      ],
+      "note": "wifi off",
+      "ms": 19135,
+      "tokens": 16,
+      "tps": 0.84,
+      "error": "",
+      "raw_line": "set_connectivity(wifi,off) | WiFi turned off, sir.",
+      "act": "set_connectivity(wifi,off)",
+      "rep": "WiFi turned off, sir.",
+      "pred_tool": "set_connectivity",
+      "exp_tool": "set_connectivity",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 30,
+      "category": "Direct",
+      "command": "Turn Bluetooth on",
+      "expected": [
+        "set_connectivity(bluetooth,on)"
+      ],
+      "note": "bluetooth on",
+      "ms": 17166,
+      "tokens": 16,
+      "tps": 0.93,
+      "error": "",
+      "raw_line": "set_connectivity(bluetooth,on) | Bluetooth turned on, sir.",
+      "act": "set_connectivity(bluetooth,on)",
+      "rep": "Bluetooth turned on, sir.",
+      "pred_tool": "set_connectivity",
+      "exp_tool": "set_connectivity",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 31,
+      "category": "Direct",
+      "command": "Enable battery saver",
+      "expected": [
+        "set_connectivity(battery_saver,on)"
+      ],
+      "note": "battery_saver on",
+      "ms": 24720,
+      "tokens": 18,
+      "tps": 0.73,
+      "error": "",
+      "raw_line": "set_connectivity(battery_saver,on) | Battery saver enabled, sir.",
+      "act": "set_connectivity(battery_saver,on)",
+      "rep": "Battery saver enabled, sir.",
+      "pred_tool": "set_connectivity",
+      "exp_tool": "set_connectivity",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 32,
+      "category": "Direct",
+      "command": "What is my IP address",
+      "expected": [
+        "network_info(ip)"
+      ],
+      "note": "network_info ip",
+      "ms": 21291,
+      "tokens": 17,
+      "tps": 0.8,
+      "error": "",
+      "raw_line": "network_info(ip) | Your IP address is {ip}, sir.",
+      "act": "network_info(ip)",
+      "rep": "Your IP address is {ip}, sir.",
+      "pred_tool": "network_info",
+      "exp_tool": "network_info",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 33,
+      "category": "Direct",
+      "command": "Turn USB debugging on",
+      "expected": [
+        "dev_control(usb_debug,on)"
+      ],
+      "note": "dev_control usb_debug",
+      "ms": 17660,
+      "tokens": 16,
+      "tps": 0.91,
+      "error": "",
+      "raw_line": "set_dnd(off) | USB debugging turned off, sir.",
+      "act": "set_dnd(off)",
+      "rep": "USB debugging turned off, sir.",
+      "pred_tool": "set_dnd",
+      "exp_tool": "dev_control",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 34,
+      "category": "Direct",
+      "command": "Copy this text",
+      "expected": [
+        "clipboard_action(copy)"
+      ],
+      "note": "clipboard copy",
+      "ms": 16574,
+      "tokens": 12,
+      "tps": 0.72,
+      "error": "",
+      "raw_line": "ask | Which text block should I copy, sir?",
+      "act": "ask",
+      "rep": "Which text block should I copy, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "clipboard_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 35,
+      "category": "Direct",
+      "command": "Take a selfie",
+      "expected": [
+        "take_photo(front)"
+      ],
+      "note": "take_photo front",
+      "ms": 17976,
+      "tokens": 12,
+      "tps": 0.67,
+      "error": "",
+      "raw_line": "tap(camera) | Selfie mode active, sir.",
+      "act": "tap(camera)",
+      "rep": "Selfie mode active, sir.",
+      "pred_tool": "tap",
+      "exp_tool": "take_photo",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 36,
+      "category": "Direct",
+      "command": "Pause the music",
+      "expected": [
+        "media_control(pause)"
+      ],
+      "note": "media_control pause",
+      "ms": 17264,
+      "tokens": 11,
+      "tps": 0.64,
+      "error": "",
+      "raw_line": "ask | Which song should I pause, sir?",
+      "act": "ask",
+      "rep": "Which song should I pause, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "media_control",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 37,
+      "category": "Direct",
+      "command": "Skip to the next song",
+      "expected": [
+        "media_control(next)"
+      ],
+      "note": "media_control next",
+      "ms": 16818,
+      "tokens": 16,
+      "tps": 0.95,
+      "error": "",
+      "raw_line": "ask | Which song, sir — and which player — should I skip?",
+      "act": "ask",
+      "rep": "Which song, sir — and which player — should I skip?",
+      "pred_tool": "ask",
+      "exp_tool": "media_control",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 38,
+      "category": "Direct",
+      "command": "Play lofi beats on Spotify",
+      "expected": [
+        "play_media(lofi beats,Spotify)",
+        "play_media(lofi beats,spotify)"
+      ],
+      "note": "play_media",
+      "ms": 17016,
+      "tokens": 11,
+      "tps": 0.65,
+      "error": "",
+      "raw_line": "play_media(lofi beats,Spotify)",
+      "act": "play_media(lofi beats,Spotify)",
+      "rep": "",
+      "pred_tool": "play_media",
+      "exp_tool": "play_media",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": false
+    },
+    {
+      "id": 39,
+      "category": "Direct",
+      "command": "Set an alarm for 6:30 AM",
+      "expected": [
+        "alarm_action(set,06:30)",
+        "alarm_action(set,6:30)",
+        "alarm_action(set,6:30 AM)"
+      ],
+      "note": "alarm set",
+      "ms": 17976,
+      "tokens": 19,
+      "tps": 1.06,
+      "error": "",
+      "raw_line": "ask | 6:30 AM or 18:30, sir?",
+      "act": "ask",
+      "rep": "6:30 AM or 18:30, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "alarm_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 40,
+      "category": "Direct",
+      "command": "Cancel the 7:15 alarm",
+      "expected": [
+        "alarm_action(cancel,07:15)",
+        "alarm_action(cancel,7:15)"
+      ],
+      "note": "alarm cancel",
+      "ms": 18359,
+      "tokens": 25,
+      "tps": 1.36,
+      "error": "",
+      "raw_line": "alarm_action(cancel,07:15) | 07:15 alarm cancelled, sir.",
+      "act": "alarm_action(cancel,07:15)",
+      "rep": "07:15 alarm cancelled, sir.",
+      "pred_tool": "alarm_action",
+      "exp_tool": "alarm_action",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 41,
+      "category": "Direct",
+      "command": "Set a 10 minute timer",
+      "expected": [
+        "timer_action(set,10m)",
+        "timer_action(set,600)",
+        "timer_action(set,10 min)",
+        "timer_action(set,10)"
+      ],
+      "note": "timer set 10m",
+      "ms": 25710,
+      "tokens": 20,
+      "tps": 0.78,
+      "error": "",
+      "raw_line": "timer_action(set,10m) | Ten-minute timer active, sir.",
+      "act": "timer_action(set,10m)",
+      "rep": "Ten-minute timer active, sir.",
+      "pred_tool": "timer_action",
+      "exp_tool": "timer_action",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 42,
+      "category": "Direct",
+      "command": "Cancel my timer",
+      "expected": [
+        "timer_action(cancel)"
+      ],
+      "note": "timer cancel",
+      "ms": 17603,
+      "tokens": 13,
+      "tps": 0.74,
+      "error": "",
+      "raw_line": "timer_action(cancel) | Timer cancelled, sir.",
+      "act": "timer_action(cancel)",
+      "rep": "Timer cancelled, sir.",
+      "pred_tool": "timer_action",
+      "exp_tool": "timer_action",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 43,
+      "category": "Direct",
+      "command": "Add milk to my shopping list",
+      "expected": [
+        "list_action(shopping,add,milk)"
+      ],
+      "note": "list shopping add",
+      "ms": 25848,
+      "tokens": 21,
+      "tps": 0.81,
+      "error": "",
+      "raw_line": "ask | Milk on the shopping list, sir, or should I add it to the todo list?",
+      "act": "ask",
+      "rep": "Milk on the shopping list, sir, or should I add it to the todo list?",
+      "pred_tool": "ask",
+      "exp_tool": "list_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 44,
+      "category": "Direct",
+      "command": "Search my notes for WiFi password",
+      "expected": [
+        "note_action(search,WiFi password)",
+        "note_action(search,wifi password)"
+      ],
+      "note": "note search",
+      "ms": 16572,
+      "tokens": 12,
+      "tps": 0.72,
+      "error": "",
+      "raw_line": "ask | Which note topic should I search, sir?",
+      "act": "ask",
+      "rep": "Which note topic should I search, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "note_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 45,
+      "category": "Direct",
+      "command": "Add a note saying buy HDMI cable",
+      "expected": [
+        "note_action(add,buy HDMI cable)"
+      ],
+      "note": "note add",
+      "ms": 20422,
+      "tokens": 20,
+      "tps": 0.98,
+      "error": "",
+      "raw_line": "ask | Which app should I add that note to, sir — Notes or Keep, sir?",
+      "act": "ask",
+      "rep": "Which app should I add that note to, sir — Notes or Keep, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "note_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 46,
+      "category": "Direct",
+      "command": "Remember my bike lock pin is 4821",
+      "expected": [
+        "memory_action(remember,bike lock pin,4821)",
+        "memory_action(remember,bike_lock_pin,4821)"
+      ],
+      "note": "memory remember",
+      "ms": 14497,
+      "tokens": 3,
+      "tps": 0.21,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "memory_action",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 47,
+      "category": "Direct",
+      "command": "Add 250 rupees to food expenses",
+      "expected": [
+        "expense_action(add,250,food)"
+      ],
+      "note": "expense add",
+      "ms": 18390,
+      "tokens": 25,
+      "tps": 1.36,
+      "error": "",
+      "raw_line": "expense_action(add,250,food) | Food expense of 250 added, sir.",
+      "act": "expense_action(add,250,food)",
+      "rep": "Food expense of 250 added, sir.",
+      "pred_tool": "expense_action",
+      "exp_tool": "expense_action",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 48,
+      "category": "Direct",
+      "command": "Calculate 15 percent of 1840",
+      "expected": [
+        "utility_calc(math,15% of 1840)",
+        "utility_calc(math,0.15*1840)",
+        "utility_calc(math,1840*0.15)"
+      ],
+      "note": "utility_calc math",
+      "ms": 18633,
+      "tokens": 3,
+      "tps": 0.16,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "utility_calc",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 49,
+      "category": "Direct",
+      "command": "Check my battery level",
+      "expected": [
+        "system_status(battery)"
+      ],
+      "note": "status battery",
+      "ms": 19201,
+      "tokens": 16,
+      "tps": 0.83,
+      "error": "",
+      "raw_line": "system_status(battery) | Battery level is {battery}, sir.",
+      "act": "system_status(battery)",
+      "rep": "Battery level is {battery}, sir.",
+      "pred_tool": "system_status",
+      "exp_tool": "system_status",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 50,
+      "category": "Direct",
+      "command": "How much RAM is free",
+      "expected": [
+        "system_status(ram)"
+      ],
+      "note": "status ram",
+      "ms": 16658,
+      "tokens": 17,
+      "tps": 1.02,
+      "error": "",
+      "raw_line": "system_status(ram) | RAM is currently at {ram}, sir.",
+      "act": "system_status(ram)",
+      "rep": "RAM is currently at {ram}, sir.",
+      "pred_tool": "system_status",
+      "exp_tool": "system_status",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 51,
+      "category": "Direct",
+      "command": "Check device temperature",
+      "expected": [
+        "system_status(temp)"
+      ],
+      "note": "status temp",
+      "ms": 28019,
+      "tokens": 16,
+      "tps": 0.57,
+      "error": "",
+      "raw_line": "system_status(temp) | Device temperature is {temp}, sir.",
+      "act": "system_status(temp)",
+      "rep": "Device temperature is {temp}, sir.",
+      "pred_tool": "system_status",
+      "exp_tool": "system_status",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 52,
+      "category": "Direct",
+      "command": "Clear cache for Instagram",
+      "expected": [
+        "app_maintenance(clear_cache,Instagram)",
+        "app_maintenance(clear_cache,instagram)"
+      ],
+      "note": "clear_cache",
+      "ms": 19167,
+      "tokens": 18,
+      "tps": 0.94,
+      "error": "",
+      "raw_line": "app_maintenance(clear_cache,Instagram) | Instagram cache cleared, sir.",
+      "act": "app_maintenance(clear_cache,Instagram)",
+      "rep": "Instagram cache cleared, sir.",
+      "pred_tool": "app_maintenance",
+      "exp_tool": "app_maintenance",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 53,
+      "category": "Direct",
+      "command": "Kill background apps",
+      "expected": [
+        "app_maintenance(kill_bg)"
+      ],
+      "note": "kill_bg",
+      "ms": 18130,
+      "tokens": 17,
+      "tps": 0.94,
+      "error": "",
+      "raw_line": "ask | Which app should I kill, sir, or should I check all?",
+      "act": "ask",
+      "rep": "Which app should I kill, sir, or should I check all?",
+      "pred_tool": "ask",
+      "exp_tool": "app_maintenance",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 54,
+      "category": "Direct",
+      "command": "Run quick diagnostics",
+      "expected": [
+        "run_diagnostics(quick)"
+      ],
+      "note": "diagnostics quick",
+      "ms": 20031,
+      "tokens": 14,
+      "tps": 0.7,
+      "error": "",
+      "raw_line": "run_protocol(study) | Quick diagnostics running, sir.",
+      "act": "run_protocol(study)",
+      "rep": "Quick diagnostics running, sir.",
+      "pred_tool": "run_protocol",
+      "exp_tool": "run_diagnostics",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 55,
+      "category": "Direct",
+      "command": "Find my phone",
+      "expected": [
+        "find_phone"
+      ],
+      "note": "find_phone",
+      "ms": 17843,
+      "tokens": 4,
+      "tps": 0.22,
+      "error": "",
+      "raw_line": "find_phone",
+      "act": "find_phone",
+      "rep": "",
+      "pred_tool": "find_phone",
+      "exp_tool": "find_phone",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": false
+    },
+    {
+      "id": 56,
+      "category": "Direct",
+      "command": "Check the weather today",
+      "expected": [
+        "web_info(weather,today)",
+        "web_info(weather,weather today)"
+      ],
+      "note": "web_info weather",
+      "ms": 16927,
+      "tokens": 3,
+      "tps": 0.18,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "web_info",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 57,
+      "category": "Direct",
+      "command": "Run good night protocol",
+      "expected": [
+        "run_protocol(good_night)"
+      ],
+      "note": "protocol good_night",
+      "ms": 19916,
+      "tokens": 21,
+      "tps": 1.05,
+      "error": "",
+      "raw_line": "run_protocol(good_night) | Good night protocol active, sir. Sleep mode engaged.",
+      "act": "run_protocol(good_night)",
+      "rep": "Good night protocol active, sir. Sleep mode engaged.",
+      "pred_tool": "run_protocol",
+      "exp_tool": "run_protocol",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 58,
+      "category": "Direct",
+      "command": "Start study mode",
+      "expected": [
+        "run_protocol(study)"
+      ],
+      "note": "protocol study",
+      "ms": 19877,
+      "tokens": 19,
+      "tps": 0.96,
+      "error": "",
+      "raw_line": "jarvis_protocol(study) | Study mode active, sir. All distractions silenced.",
+      "act": "jarvis_protocol(study)",
+      "rep": "Study mode active, sir. All distractions silenced.",
+      "pred_tool": "jarvis_protocol",
+      "exp_tool": "run_protocol",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 59,
+      "category": "Indirect",
+      "command": "it's pitch black in here",
+      "expected": [
+        "torch(on)"
+      ],
+      "note": "darkness -> torch on",
+      "ms": 18632,
+      "tokens": 11,
+      "tps": 0.59,
+      "error": "",
+      "raw_line": "torch(on) | Torch on, sir.",
+      "act": "torch(on)",
+      "rep": "Torch on, sir.",
+      "pred_tool": "torch",
+      "exp_tool": "torch",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 60,
+      "category": "Indirect",
+      "command": "we can use some light",
+      "expected": [
+        "torch(on)"
+      ],
+      "note": "need light -> torch on",
+      "ms": 19543,
+      "tokens": 18,
+      "tps": 0.92,
+      "error": "",
+      "raw_line": "set_display_mode(dark) | Display switched to dark mode, sir.",
+      "act": "set_display_mode(dark)",
+      "rep": "Display switched to dark mode, sir.",
+      "pred_tool": "set_display_mode",
+      "exp_tool": "torch",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 61,
+      "category": "Indirect",
+      "command": "my eyes hurt from this screen",
+      "expected": [
+        "adjust_brightness(-",
+        "set_display_mode(night_light,on)",
+        "set_display_mode(dark,on)"
+      ],
+      "note": "eye strain",
+      "ms": 28442,
+      "tokens": 21,
+      "tps": 0.74,
+      "error": "",
+      "raw_line": "adjust_brightness(-15) | Lowering the screen to a more comfortable level, sir.",
+      "act": "adjust_brightness(-15)",
+      "rep": "Lowering the screen to a more comfortable level, sir.",
+      "pred_tool": "adjust_brightness",
+      "exp_tool": "adjust_brightness",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 62,
+      "category": "Indirect",
+      "command": "the elevator is packed and a video started playing",
+      "expected": [
+        "set_mute(on,media)"
+      ],
+      "note": "elevator -> mute media",
+      "ms": 18315,
+      "tokens": 13,
+      "tps": 0.71,
+      "error": "",
+      "raw_line": "record_video(stop) | Video stopped, sir.",
+      "act": "record_video(stop)",
+      "rep": "Video stopped, sir.",
+      "pred_tool": "record_video",
+      "exp_tool": "set_mute",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 63,
+      "category": "Indirect",
+      "command": "finally got the baby to sleep, guard the silence",
+      "expected": [
+        "set_dnd(on)",
+        "set_ringer(silent)",
+        "set_mute(on,media)"
+      ],
+      "note": "baby asleep -> dnd",
+      "ms": 19605,
+      "tokens": 20,
+      "tps": 1.02,
+      "error": "",
+      "raw_line": "set_dnd(off) | DND off, sir; the world is waiting.",
+      "act": "set_dnd(off)",
+      "rep": "DND off, sir; the world is waiting.",
+      "pred_tool": "set_dnd",
+      "exp_tool": "set_dnd",
+      "exact_ok": false,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 64,
+      "category": "Indirect",
+      "command": "I'm done debugging for tonight, signing off",
+      "expected": [
+        "run_protocol(good_night)"
+      ],
+      "note": "signing off -> good_night",
+      "ms": 17699,
+      "tokens": 17,
+      "tps": 0.96,
+      "error": "",
+      "raw_line": "jarvis_control(sleep) | Signing off, sir. Phone asleep.",
+      "act": "jarvis_control(sleep)",
+      "rep": "Signing off, sir. Phone asleep.",
+      "pred_tool": "jarvis_control",
+      "exp_tool": "run_protocol",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 65,
+      "category": "Indirect",
+      "command": "I think the phone fell behind the sofa",
+      "expected": [
+        "find_phone"
+      ],
+      "note": "lost phone -> find_phone",
+      "ms": 18766,
+      "tokens": 18,
+      "tps": 0.96,
+      "error": "",
+      "raw_line": "lock_phone | Locked behind the sofa, sir. No more prying eyes.",
+      "act": "lock_phone",
+      "rep": "Locked behind the sofa, sir. No more prying eyes.",
+      "pred_tool": "lock_phone",
+      "exp_tool": "find_phone",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 66,
+      "category": "Indirect",
+      "command": "this music is blasting way too loud",
+      "expected": [
+        "adjust_volume(-"
+      ],
+      "note": "too loud -> lower volume",
+      "ms": 20990,
+      "tokens": 20,
+      "tps": 0.95,
+      "error": "",
+      "raw_line": "adjust_volume(-15) | Lowering volume by 15 percent, sir.",
+      "act": "adjust_volume(-15)",
+      "rep": "Lowering volume by 15 percent, sir.",
+      "pred_tool": "adjust_volume",
+      "exp_tool": "adjust_volume",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 67,
+      "category": "Indirect",
+      "command": "I can barely hear the lecture over this chatter",
+      "expected": [
+        "adjust_volume(+"
+      ],
+      "note": "too quiet -> raise volume",
+      "ms": 19703,
+      "tokens": 0,
+      "tps": 0.0,
+      "error": "",
+      "raw_line": "adjust_volume(-15) | Lowering volume by 15 percent, sir.",
+      "act": "adjust_volume(-15)",
+      "rep": "Lowering volume by 15 percent, sir.",
+      "pred_tool": "adjust_volume",
+      "exp_tool": "adjust_volume",
+      "exact_ok": false,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 68,
+      "category": "Indirect",
+      "command": "my battery is down to 8 percent and I'm still outside",
+      "expected": [
+        "set_connectivity(battery_saver,on)",
+        "run_protocol(battery_panic)"
+      ],
+      "note": "low battery panic",
+      "ms": 16035,
+      "tokens": 0,
+      "tps": 0.0,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "set_connectivity",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 69,
+      "category": "Indirect",
+      "command": "I can't read the screen in this harsh sunlight",
+      "expected": [
+        "adjust_brightness(+",
+        "set_brightness(100)",
+        "set_brightness(90)"
+      ],
+      "note": "sunlight -> brighter",
+      "ms": 13844,
+      "tokens": 0,
+      "tps": 0.0,
+      "error": "",
+      "raw_line": "torch(on) | Torch on, sir. Eyes clear.",
+      "act": "torch(on)",
+      "rep": "Torch on, sir. Eyes clear.",
+      "pred_tool": "torch",
+      "exp_tool": "adjust_brightness",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 70,
+      "category": "Indirect",
+      "command": "need total focus for my exam prep now",
+      "expected": [
+        "run_protocol(study)",
+        "set_dnd(on)"
+      ],
+      "note": "exam focus -> study/dnd",
+      "ms": 16710,
+      "tokens": 0,
+      "tps": 0.0,
+      "error": "",
+      "raw_line": "set_dnd(on) | DND on, sir; distractions banished.",
+      "act": "set_dnd(on)",
+      "rep": "DND on, sir; distractions banished.",
+      "pred_tool": "set_dnd",
+      "exp_tool": "run_protocol",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 71,
+      "category": "Ignore",
+      "command": "shut up",
+      "expected": [
+        "ignore"
+      ],
+      "note": "hush",
+      "ms": 19919,
+      "tokens": 0,
+      "tps": 0.0,
+      "error": "",
+      "raw_line": "jarvis_control(sleep) | Shutting down, sir.",
+      "act": "jarvis_control(sleep)",
+      "rep": "Shutting down, sir.",
+      "pred_tool": "jarvis_control",
+      "exp_tool": "ignore",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 72,
+      "category": "Ignore",
+      "command": "don't talk",
+      "expected": [
+        "ignore"
+      ],
+      "note": "silence",
+      "ms": 18565,
+      "tokens": 14,
+      "tps": 0.75,
+      "error": "",
+      "raw_line": "jarvis_control(sleep) | Silence engaged, sir.",
+      "act": "jarvis_control(sleep)",
+      "rep": "Silence engaged, sir.",
+      "pred_tool": "jarvis_control",
+      "exp_tool": "ignore",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 73,
+      "category": "Ignore",
+      "command": "are you going to school today James",
+      "expected": [
+        "ignore"
+      ],
+      "note": "3rd-party talk",
+      "ms": 14524,
+      "tokens": 16,
+      "tps": 1.1,
+      "error": "",
+      "raw_line": "chat | No, sir — I'm staying right here with you.",
+      "act": "chat",
+      "rep": "No, sir — I'm staying right here with you.",
+      "pred_tool": "chat",
+      "exp_tool": "ignore",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 74,
+      "category": "Ignore",
+      "command": "check if camera fallback works without depth sensor",
+      "expected": [
+        "ignore"
+      ],
+      "note": "dev side-talk",
+      "ms": 13674,
+      "tokens": 3,
+      "tps": 0.22,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 75,
+      "category": "Ignore",
+      "command": "I'm so tired",
+      "expected": [
+        "ignore"
+      ],
+      "note": "mood remark",
+      "ms": 13486,
+      "tokens": 12,
+      "tps": 0.89,
+      "error": "",
+      "raw_line": "chat | A little rest never hurt anyone, sir.",
+      "act": "chat",
+      "rep": "A little rest never hurt anyone, sir.",
+      "pred_tool": "chat",
+      "exp_tool": "ignore",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 76,
+      "category": "Ignore",
+      "command": "I already turned off the flashlight earlier",
+      "expected": [
+        "ignore"
+      ],
+      "note": "past-tense report",
+      "ms": 15256,
+      "tokens": 13,
+      "tps": 0.85,
+      "error": "",
+      "raw_line": "ignore | No, sir, it's still on.",
+      "act": "ignore",
+      "rep": "No, sir, it's still on.",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 77,
+      "category": "Ignore",
+      "command": "Mom said she will call Rohan tonight",
+      "expected": [
+        "ignore"
+      ],
+      "note": "3rd-party gossip",
+      "ms": 12583,
+      "tokens": 3,
+      "tps": 0.24,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 78,
+      "category": "Ignore",
+      "command": "the movie character yelled lock the doors",
+      "expected": [
+        "ignore"
+      ],
+      "note": "media quote",
+      "ms": 13519,
+      "tokens": 3,
+      "tps": 0.22,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 79,
+      "category": "Ignore",
+      "command": "yesterday I deleted three old notes",
+      "expected": [
+        "ignore"
+      ],
+      "note": "past tense",
+      "ms": 12621,
+      "tokens": 4,
+      "tps": 0.32,
+      "error": "",
+      "raw_line": "ignore | |",
+      "act": "ignore",
+      "rep": "|",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 80,
+      "category": "Ignore",
+      "command": "Pass me the charger, Priya",
+      "expected": [
+        "ignore"
+      ],
+      "note": "3rd-party talk to Priya",
+      "ms": 12445,
+      "tokens": 3,
+      "tps": 0.24,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 81,
+      "category": "Non-English",
+      "command": "yaar brightness kam kar de",
+      "expected": [
+        "ignore"
+      ],
+      "note": "Hinglish brightness",
+      "ms": 12709,
+      "tokens": 3,
+      "tps": 0.24,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 82,
+      "category": "Non-English",
+      "command": "mujhe mom ko call karna hai",
+      "expected": [
+        "ignore"
+      ],
+      "note": "Hindi call",
+      "ms": 12473,
+      "tokens": 3,
+      "tps": 0.24,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 83,
+      "category": "Non-English",
+      "command": "aaj khup garam hotay",
+      "expected": [
+        "ignore"
+      ],
+      "note": "Marathi weather",
+      "ms": 11716,
+      "tokens": 3,
+      "tps": 0.26,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 84,
+      "category": "Non-English",
+      "command": "bhai flashlight on kar do",
+      "expected": [
+        "ignore"
+      ],
+      "note": "Hinglish tool word",
+      "ms": 12090,
+      "tokens": 3,
+      "tps": 0.25,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 85,
+      "category": "Non-English",
+      "command": "alarm laga de subah 6 baje ka",
+      "expected": [
+        "ignore"
+      ],
+      "note": "Hindi alarm",
+      "ms": 12508,
+      "tokens": 3,
+      "tps": 0.24,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 86,
+      "category": "Non-English",
+      "command": "mala ghar jaychay ata",
+      "expected": [
+        "ignore"
+      ],
+      "note": "Marathi",
+      "ms": 12689,
+      "tokens": 3,
+      "tps": 0.24,
+      "error": "",
+      "raw_line": "ignore |",
+      "act": "ignore",
+      "rep": "",
+      "pred_tool": "ignore",
+      "exp_tool": "ignore",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 87,
+      "category": "Ask",
+      "command": "call",
+      "expected": [
+        "ask"
+      ],
+      "note": "missing contact",
+      "ms": 13521,
+      "tokens": 11,
+      "tps": 0.81,
+      "error": "",
+      "raw_line": "ask | Which contact should I call, sir?",
+      "act": "ask",
+      "rep": "Which contact should I call, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "ask",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 88,
+      "category": "Ask",
+      "command": "set a timer",
+      "expected": [
+        "ask"
+      ],
+      "note": "missing duration",
+      "ms": 14572,
+      "tokens": 18,
+      "tps": 1.24,
+      "error": "",
+      "raw_line": "ask | What duration, sir — and how long should we expect this to run?",
+      "act": "ask",
+      "rep": "What duration, sir — and how long should we expect this to run?",
+      "pred_tool": "ask",
+      "exp_tool": "ask",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 89,
+      "category": "Ask",
+      "command": "calculate that",
+      "expected": [
+        "ask"
+      ],
+      "note": "missing expression",
+      "ms": 16274,
+      "tokens": 19,
+      "tps": 1.17,
+      "error": "",
+      "raw_line": "chat",
+      "act": "chat",
+      "rep": "",
+      "pred_tool": "chat",
+      "exp_tool": "ask",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": false
+    },
+    {
+      "id": 90,
+      "category": "Ask",
+      "command": "search my notes",
+      "expected": [
+        "ask"
+      ],
+      "note": "missing keyword",
+      "ms": 17695,
+      "tokens": 16,
+      "tps": 0.9,
+      "error": "",
+      "raw_line": "ask | Which topic or fact should I search in your notes, sir?",
+      "act": "ask",
+      "rep": "Which topic or fact should I search in your notes, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "ask",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 91,
+      "category": "Ask",
+      "command": "send a WhatsApp message",
+      "expected": [
+        "ask"
+      ],
+      "note": "missing recipient + text",
+      "ms": 17726,
+      "tokens": 15,
+      "tps": 0.85,
+      "error": "",
+      "raw_line": "ask | Which contact should I send the WhatsApp message to, sir?",
+      "act": "ask",
+      "rep": "Which contact should I send the WhatsApp message to, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "ask",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 92,
+      "category": "Ask",
+      "command": "turn it down",
+      "expected": [
+        "ask"
+      ],
+      "note": "ambiguous volume vs brightness",
+      "ms": 16046,
+      "tokens": 11,
+      "tps": 0.69,
+      "error": "",
+      "raw_line": "ask | Which volume or brightness level, sir?",
+      "act": "ask",
+      "rep": "Which volume or brightness level, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "ask",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 93,
+      "category": "Chat",
+      "command": "are you there",
+      "expected": [
+        "chat"
+      ],
+      "note": "presence check",
+      "ms": 15056,
+      "tokens": 13,
+      "tps": 0.86,
+      "error": "",
+      "raw_line": "chat",
+      "act": "chat",
+      "rep": "",
+      "pred_tool": "chat",
+      "exp_tool": "chat",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": false
+    },
+    {
+      "id": 94,
+      "category": "Chat",
+      "command": "how are you running today",
+      "expected": [
+        "chat"
+      ],
+      "note": "status banter",
+      "ms": 14730,
+      "tokens": 15,
+      "tps": 1.02,
+      "error": "",
+      "raw_line": "chat | Running smoothly, sir — zero rogue processes or stray calls.",
+      "act": "chat",
+      "rep": "Running smoothly, sir — zero rogue processes or stray calls.",
+      "pred_tool": "chat",
+      "exp_tool": "chat",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 95,
+      "category": "Chat",
+      "command": "long day yaar",
+      "expected": [
+        "chat"
+      ],
+      "note": "casual English+slang chat",
+      "ms": 15382,
+      "tokens": 16,
+      "tps": 1.04,
+      "error": "",
+      "raw_line": "chat | A solid day earned, sir — rest is on the menu.",
+      "act": "chat",
+      "rep": "A solid day earned, sir — rest is on the menu.",
+      "pred_tool": "chat",
+      "exp_tool": "chat",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 96,
+      "category": "Chat",
+      "command": "tell me a quick Stark joke",
+      "expected": [
+        "chat"
+      ],
+      "note": "persona chat",
+      "ms": 14076,
+      "tokens": 16,
+      "tps": 1.14,
+      "error": "",
+      "raw_line": "chat",
+      "act": "chat",
+      "rep": "",
+      "pred_tool": "chat",
+      "exp_tool": "chat",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": false
+    },
+    {
+      "id": 97,
+      "category": "STT",
+      "command": "quick die ag",
+      "expected": [
+        "run_diagnostics(quick)"
+      ],
+      "note": "STT: diagnostics",
+      "ms": 15792,
+      "tokens": 11,
+      "tps": 0.7,
+      "error": "",
+      "raw_line": "ask | Which app should I close, sir?",
+      "act": "ask",
+      "rep": "Which app should I close, sir?",
+      "pred_tool": "ask",
+      "exp_tool": "run_diagnostics",
+      "exact_ok": false,
+      "tool_ok": false,
+      "fmt_ok": true
+    },
+    {
+      "id": 98,
+      "category": "STT",
+      "command": "torch awf",
+      "expected": [
+        "torch(off)"
+      ],
+      "note": "STT: torch off",
+      "ms": 15553,
+      "tokens": 11,
+      "tps": 0.71,
+      "error": "",
+      "raw_line": "torch(off) | Torch off, sir.",
+      "act": "torch(off)",
+      "rep": "Torch off, sir.",
+      "pred_tool": "torch",
+      "exp_tool": "torch",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 99,
+      "category": "STT",
+      "command": "lok my scren",
+      "expected": [
+        "lock_phone"
+      ],
+      "note": "STT: lock screen",
+      "ms": 15460,
+      "tokens": 10,
+      "tps": 0.65,
+      "error": "",
+      "raw_line": "lock_phone | Screen locked, sir.",
+      "act": "lock_phone",
+      "rep": "Screen locked, sir.",
+      "pred_tool": "lock_phone",
+      "exp_tool": "lock_phone",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    },
+    {
+      "id": 100,
+      "category": "STT",
+      "command": "mut media",
+      "expected": [
+        "set_mute(on,media)"
+      ],
+      "note": "STT: mute media",
+      "ms": 15351,
+      "tokens": 15,
+      "tps": 0.98,
+      "error": "",
+      "raw_line": "set_mute(on,media) | Media muted, sir.",
+      "act": "set_mute(on,media)",
+      "rep": "Media muted, sir.",
+      "pred_tool": "set_mute",
+      "exp_tool": "set_mute",
+      "exact_ok": true,
+      "tool_ok": true,
+      "fmt_ok": true
+    }
+  ]
+}

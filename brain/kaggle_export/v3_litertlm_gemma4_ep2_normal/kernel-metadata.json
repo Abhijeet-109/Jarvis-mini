@@ -1,0 +1,16 @@
+﻿{
+  "id": "bgmiaccountno5/jarvis-v3-litert-lm-gemma4-ep2-normal",
+  "title": "Jarvis v3 LiteRT-LM Gemma4 Ep2 Normal",
+  "code_file": "run_adapter_convert.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "bgmiaccountno5/jarvis-v3-adapter-gemma4-ep2-normal"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

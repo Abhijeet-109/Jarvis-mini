@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ class JarvisListeningService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var stateObserverJob: Job? = null
+    private var micSilencedPauseJob: Job? = null
 
     private lateinit var coordinator: VoiceCoordinator
     private lateinit var audioManager: AudioManager
@@ -70,20 +72,30 @@ class JarvisListeningService : Service() {
                 TAG,
                 "Mic config changed: count=${configs.size} silenced=$silencedCount musicActive=$musicActive state=$currentStatus",
             )
-            // Do not mistake our own SpeechRecognizer (com.google.android.tts) handoff for another app.
-            if (currentStatus != AssistantStatus.IDLE) return
-
-            val otherAppUsingMic = silencedCount > 0
+            // Ignore transient self-handoff between SpeechRecognizer and KWS (often 12-150 ms).
+            // Only pause if another app genuinely holds the mic silenced for >= 1.5 s.
+            val otherAppUsingMic = silencedCount > 0 && currentStatus == AssistantStatus.IDLE && !coordinator.uiState.value.alwaysListeningEnabled
             if (otherAppUsingMic && !userPaused && systemPausedReason == null) {
-                systemPausedReason = "Paused — another app is using the microphone"
-                coordinator.pauseFromService(systemPausedReason)
-                updateNotification()
-            } else if (!otherAppUsingMic && systemPausedReason == "Paused — another app is using the microphone") {
-                systemPausedReason = null
-                if (!userPaused && !isInPhoneCall()) {
-                    coordinator.resumeFromService()
+                if (micSilencedPauseJob?.isActive != true) {
+                    micSilencedPauseJob = serviceScope.launch {
+                        delay(1_500L)
+                        if (!userPaused && systemPausedReason == null && coordinator.uiState.value.status == AssistantStatus.IDLE) {
+                            systemPausedReason = "Paused — another app is using the microphone"
+                            coordinator.pauseFromService(systemPausedReason)
+                            updateNotification()
+                        }
+                    }
                 }
-                updateNotification()
+            } else if (!otherAppUsingMic) {
+                micSilencedPauseJob?.cancel()
+                micSilencedPauseJob = null
+                if (systemPausedReason == "Paused — another app is using the microphone") {
+                    systemPausedReason = null
+                    if (!userPaused && !isInPhoneCall()) {
+                        coordinator.resumeFromService()
+                    }
+                    updateNotification()
+                }
             }
         }
     }
@@ -257,11 +269,13 @@ class JarvisListeningService : Service() {
             userPaused -> "Paused — tap Resume to listen"
             systemPausedReason != null -> systemPausedReason!!
             state.status == AssistantStatus.WAKE_DETECTED -> state.wakeGreeting
+            state.status == AssistantStatus.LISTENING && state.alwaysListeningEnabled -> "Continuous listening ON — just speak"
             state.status == AssistantStatus.LISTENING && state.followUpActive -> "Listening — keep talking"
             state.status == AssistantStatus.LISTENING -> "Listening..."
             state.status == AssistantStatus.PROCESSING -> "Thinking..."
             state.status == AssistantStatus.SPEAKING -> "Speaking..."
-            else -> "Listening for \"${state.wakePhrase}\""
+            state.alwaysListeningEnabled -> "Continuous listening ON — just speak"
+            else -> "Standby — tap Always listening to start"
         }
         Log.d(TAG, "Notification -> '$text' (paused=$paused)")
         val notification = JarvisNotificationHelper.buildForegroundNotification(

@@ -1,0 +1,16 @@
+﻿{
+  "id": "abhijeetlahade109/jarvis-v3-litert-lm-gemma4-ep3-surgical",
+  "title": "Jarvis v3 LiteRT-LM Gemma4 Ep3 Surgical",
+  "code_file": "run_adapter_convert.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "abhijeetlahade109/jarvis-v3-adapter-gemma4-ep3-surgical"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

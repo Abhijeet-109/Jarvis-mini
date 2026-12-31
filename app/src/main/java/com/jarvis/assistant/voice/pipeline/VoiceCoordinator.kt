@@ -92,6 +92,9 @@ class VoiceCoordinator(
     private val postWakeAckDelayMs: Long = POST_WAKE_ACK_GUARD_MS,
     private val unlockSecretStore: com.jarvis.assistant.control.UnlockSecretStore? = null,
     private val onLaunchUnlock: ((pin: String?, onResult: (Boolean, String) -> Unit) -> Unit)? = null,
+    private val localLlmEngine: com.jarvis.assistant.brain.LiteRtLmPlannerEngine? = null,
+    private val debugLogger: com.jarvis.assistant.diagnostics.ConversationDebugLogger? = null,
+    private val appContext: android.content.Context? = null,
 ) {
     private val stateMachine = VoiceStateMachine()
     private val offlineEngine = OfflineCommandEngine()
@@ -369,6 +372,14 @@ class VoiceCoordinator(
     fun setAlwaysListeningPreference(enabled: Boolean) {
         wakeWordPrefs?.saveAlwaysListening(enabled)
         _uiState.update { it.copy(alwaysListeningEnabled = enabled) }
+        if (enabled && _uiState.value.microphonePermissionGranted && !servicePaused) {
+            // Skip unreliable wake word when user turns Always Listening ON — jump straight to continuous STT.
+            logD("Continuous Active Listening enabled (bypassing KWS)")
+            dispatch(VoiceEvent.ManualTapToSpeak)
+        } else if (!enabled) {
+            logD("Continuous Active Listening OFF — returning to Standby")
+            dispatch(VoiceEvent.DisableWakeWord)
+        }
     }
 
     fun setReadDetailsWhenLocked(allowed: Boolean) {
@@ -957,6 +968,17 @@ class VoiceCoordinator(
             lastQuery = event.text.trim()
         }
 
+        // Continuous Active Mode: never drop back into wake-word standby on follow-up timeout.
+        if (event is VoiceEvent.FollowUpTimeout &&
+            _uiState.value.alwaysListeningEnabled &&
+            _uiState.value.microphonePermissionGranted &&
+            !servicePaused
+        ) {
+            logD("Continuous mode: re-arming STT instead of FollowUpTimeout")
+            dispatch(VoiceEvent.ManualTapToSpeak)
+            return
+        }
+
         val current = _uiState.value
         val transition = stateMachine.reduce(
             current = pipelineState,
@@ -983,7 +1005,7 @@ class VoiceCoordinator(
                     statusMessage = if (servicePaused) {
                         current.statusMessage
                     } else {
-                        "Microphone is closed. Tap below to turn on listening."
+                        "Standby · toggle Always listening ON to speak"
                     },
                 )
                 VoicePipelineState.PERMISSION_REQUIRED -> current.copy(
@@ -1000,7 +1022,11 @@ class VoiceCoordinator(
                     followUpActive = false,
                     audioLevel = 0f,
                     liveTranscript = "",
-                    statusMessage = "Waiting for \"${current.wakePhrase}\" · tap anytime to speak",
+                    statusMessage = if (current.alwaysListeningEnabled) {
+                        "Continuous listening ON · just speak"
+                    } else {
+                        "Standby · toggle Always listening ON or say \"${current.wakePhrase}\""
+                    },
                 )
                 VoicePipelineState.WAKE_DETECTED -> current.copy(
                     status = AssistantStatus.WAKE_DETECTED,
@@ -1017,6 +1043,11 @@ class VoiceCoordinator(
                     liveTranscript = if (event is VoiceEvent.StopListening) current.liveTranscript else "",
                     audioLevel = if (event is VoiceEvent.StopListening) current.audioLevel else 0.08f,
                     noticeBanner = null,
+                    statusMessage = if (current.alwaysListeningEnabled) {
+                        "Continuous listening ON · just speak"
+                    } else {
+                        current.statusMessage
+                    },
                 )
                 VoicePipelineState.FOLLOW_UP_LISTENING -> current.copy(
                     status = AssistantStatus.LISTENING,
@@ -1032,7 +1063,11 @@ class VoiceCoordinator(
                     audioLevel = 0f,
                     liveTranscript = "",
                     lastCommandEcho = lastQuery,
-                    processingHint = "Processing...",
+                    processingHint = if (localLlmEngine?.isModelPresent == true) {
+                        "Gemma 4 thinking..."
+                    } else {
+                        "Processing..."
+                    },
                     noticeBanner = null,
                 )
                 VoicePipelineState.SPEAKING -> current.copy(
@@ -1317,6 +1352,35 @@ class VoiceCoordinator(
                     is SpeechToTextEvent.Error -> {
                         val isTimeout = event.message.contains("No speech", ignoreCase = true) ||
                             event.message.contains("Didn't catch", ignoreCase = true)
+                        // Continuous Active Mode: keep listening seamlessly when Always Listening is ON
+                        // across ANY transient STT error (timeout, busy, audio hiccup, client interrupt).
+                        val continuousOn = _uiState.value.alwaysListeningEnabled &&
+                            _uiState.value.microphonePermissionGranted &&
+                            !servicePaused
+                        if (continuousOn &&
+                            (pipelineState == VoicePipelineState.LISTENING ||
+                                pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING)
+                        ) {
+                            val retryDelayMs = if (isTimeout) FOLLOW_UP_REARM_DELAY_MS else 1_000L
+                            debugLogger?.logTurn(
+                                event = "stt_retry",
+                                route = "STT",
+                                reply = event.message,
+                                ok = false,
+                                note = "rearm_ms=$retryDelayMs",
+                            )
+                            activeFlowJob?.cancel()
+                            activeFlowJob = scope.launch {
+                                delay(retryDelayMs)
+                                if (_uiState.value.alwaysListeningEnabled && !servicePaused &&
+                                    (pipelineState == VoicePipelineState.LISTENING ||
+                                        pipelineState == VoicePipelineState.FOLLOW_UP_LISTENING)
+                                ) {
+                                    startSttInternal(isFollowUp = isFollowUp)
+                                }
+                            }
+                            return@launch
+                        }
                         // Android's SpeechRecognizer often times out after ~2-3s of silence.
                         // Keep the real 12s conversation window alive by re-arming seamlessly.
                         val remainingMs = followUpDeadlineMs - System.currentTimeMillis()
@@ -1411,6 +1475,30 @@ class VoiceCoordinator(
                     pendingCallContact = null
                 }
             }
+        }
+
+        // 0b. Instant zero-LLM time/date answers (< 1 ms, never prints literal {time}/{date}).
+        if (lower in setOf(
+                "time", "what time", "what time is it", "whats the time", "what's the time",
+                "what time it is", "tell me the time", "current time",
+            )
+        ) {
+            val nowTime = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+            val reply = "It's $nowTime, sir."
+            debugLogger?.logTurn(event = "turn", heard = text, route = "RULES", tool = "time", reply = reply, ok = true)
+            dispatch(VoiceEvent.BackendReply(reply, "Time", "local · instant"))
+            return
+        }
+        if (lower in setOf(
+                "date", "what date", "what date is it", "what is the date", "what's the date",
+                "todays date", "today's date", "what day is it", "what day is today",
+            )
+        ) {
+            val nowDate = java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.ENGLISH))
+            val reply = "Today is $nowDate, sir."
+            debugLogger?.logTurn(event = "turn", heard = text, route = "RULES", tool = "date", reply = reply, ok = true)
+            dispatch(VoiceEvent.BackendReply(reply, "Date", "local · instant"))
+            return
         }
 
         // 1. Run J.A.R.V.I.S v4 OfflineCommandEngine BEFORE calling n8n.
@@ -1661,7 +1749,191 @@ class VoiceCoordinator(
             return
         }
 
-        val backendQuery = if (decision.intent == OfflineIntent.MORNING_BRIEFING) decision.targetText else text
+        // 2b. On-device Gemma 4 Ep3 Surgical (via LiteRT-LM directly from app storage — zero Gallery needed!).
+        val llm = localLlmEngine
+        if (llm != null && llm.isModelPresent) {
+            processingJob?.cancel()
+            processingJob = scope.launch {
+                val t0 = System.currentTimeMillis()
+                val parsed = llm.infer(text)
+                val llmMs = System.currentTimeMillis() - t0
+                if (parsed != null && parsed.actions.isNotEmpty()) {
+                    val primary = parsed.actions.first()
+                    DiagnosticsLog.record(
+                        intent = primary.tool,
+                        confidence = 0.90f,
+                        route = "LOCAL_GEMMA4",
+                        latencyMs = llmMs,
+                    )
+                    // Silent ignore for non-commands, 3rd-party talk, or non-English speech!
+                    if (parsed.isIgnore) {
+                        logD("Gemma4 ignored non-command: '$text' (${llmMs}ms)")
+                        debugLogger?.logTurn(
+                            event = "ignore",
+                            heard = text,
+                            route = "GEMMA4",
+                            tool = "ignore",
+                            rawModel = parsed.rawLine,
+                            llmMs = llmMs,
+                            totalMs = llmMs,
+                            ok = true,
+                        )
+                        if (_uiState.value.alwaysListeningEnabled && _uiState.value.microphonePermissionGranted && !servicePaused) {
+                            dispatch(VoiceEvent.ManualTapToSpeak)
+                        } else {
+                            dispatch(VoiceEvent.Cancel)
+                        }
+                        return@launch
+                    }
+                    // Safety lock always runs BEFORE any model-requested device action.
+                    val gate = policyGate.evaluate(primary, isDeviceLocked = isDeviceLockedProvider())
+                    if (gate is com.jarvis.assistant.brain.PolicyDecision.Deny) {
+                        debugLogger?.logTurn(
+                            event = "blocked",
+                            heard = text,
+                            route = "POLICY",
+                            tool = primary.tool,
+                            rawModel = parsed.rawLine,
+                            reply = gate.spoken,
+                            llmMs = llmMs,
+                            totalMs = llmMs,
+                            ok = false,
+                        )
+                        dispatch(VoiceEvent.BackendReply(gate.spoken, "Blocked", "local · policy"))
+                        return@launch
+                    }
+                    val filledReply = if (appContext != null) {
+                        com.jarvis.assistant.brain.TemplatePlaceholderFiller.fillFromAndroid(appContext, parsed.reply)
+                    } else {
+                        parsed.reply
+                    }
+                    // Execute supported real device tools returned by Gemma 4.
+                    val toolReply = executeParsedModelTool(primary, filledReply)
+                    if (toolReply != null) {
+                        debugLogger?.logTurn(
+                            event = "turn",
+                            heard = text,
+                            route = "GEMMA4",
+                            tool = primary.tool,
+                            rawModel = parsed.rawLine,
+                            reply = toolReply.first,
+                            llmMs = llmMs,
+                            totalMs = llmMs,
+                            ok = true,
+                        )
+                        dispatch(VoiceEvent.BackendReply(toolReply.first, toolReply.second, "gemma4 · local"))
+                        return@launch
+                    }
+                    if (filledReply.isNotBlank()) {
+                        debugLogger?.logTurn(
+                            event = "turn",
+                            heard = text,
+                            route = "GEMMA4",
+                            tool = primary.tool,
+                            rawModel = parsed.rawLine,
+                            reply = filledReply,
+                            llmMs = llmMs,
+                            totalMs = llmMs,
+                            ok = true,
+                        )
+                        dispatch(
+                            VoiceEvent.BackendReply(
+                                reply = filledReply,
+                                title = if (parsed.isChat) "Jarvis" else if (parsed.isAsk) "Clarification" else "Gemma 4",
+                                tag = "gemma4 · ${llmMs}ms",
+                            ),
+                        )
+                        return@launch
+                    }
+                }
+                // Fall through to n8n only if Gemma returned nothing / unavailable.
+                callN8nBackend(text, decision.intent, decision.targetText)
+            }
+            return
+        }
+
+        callN8nBackend(text, decision.intent, decision.targetText)
+    }
+
+    private fun executeParsedModelTool(
+        call: com.jarvis.assistant.brain.ToolCall,
+        fallbackReply: String,
+    ): Pair<String, String>? {
+        val executor = phoneToolExecutor
+        val util = utilityActionExecutor
+        return when (call.tool) {
+            "torch" -> {
+                val on = call.args["state"]?.toString()?.equals("on", true) == true
+                val res = executor?.execute(com.jarvis.assistant.tools.PhoneToolCommand.Torch(on)) ?: return null
+                (fallbackReply.ifBlank { res.spokenReply }) to "Torch"
+            }
+            "set_volume" -> {
+                val pct = call.args["arg0"]?.toString()?.toIntOrNull()?.coerceIn(0, 100) ?: return null
+                val res = executor?.execute(com.jarvis.assistant.tools.PhoneToolCommand.VolumeSetPercent(pct)) ?: return null
+                (fallbackReply.ifBlank { res.spokenReply }) to "Volume"
+            }
+            "adjust_volume" -> {
+                val raw = call.args["arg0"]?.toString()?.trim().orEmpty()
+                val delta = raw.toIntOrNull() ?: return null
+                val res = executor?.execute(com.jarvis.assistant.tools.PhoneToolCommand.VolumeAdjustBy(delta)) ?: return null
+                (fallbackReply.ifBlank { res.spokenReply }) to "Volume"
+            }
+            "set_mute" -> {
+                val res = executor?.execute(com.jarvis.assistant.tools.PhoneToolCommand.VolumeMute) ?: return null
+                (fallbackReply.ifBlank { res.spokenReply }) to "Volume"
+            }
+            "open_app" -> {
+                val name = call.args["name"]?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) return null
+                val res = executor?.execute(com.jarvis.assistant.tools.PhoneToolCommand.OpenApp(name)) ?: return null
+                res.spokenReply to "App Launch"
+            }
+            "system_status" -> {
+                if (call.args["arg0"]?.toString()?.equals("battery", true) == true) {
+                    val res = executor?.execute(com.jarvis.assistant.tools.PhoneToolCommand.BatteryLevel) ?: return null
+                    res.spokenReply to "Battery"
+                } else null
+            }
+            "media_control" -> {
+                val cmd = when (call.args["arg0"]?.toString()?.lowercase()) {
+                    "next" -> com.jarvis.assistant.tools.PhoneToolCommand.MediaNext
+                    "prev", "previous" -> com.jarvis.assistant.tools.PhoneToolCommand.MediaPrevious
+                    "play", "pause", "resume" -> com.jarvis.assistant.tools.PhoneToolCommand.MediaPlayPause
+                    else -> return null
+                }
+                val res = executor?.execute(cmd) ?: return null
+                (fallbackReply.ifBlank { res.spokenReply }) to "Media"
+            }
+            "find_phone" -> {
+                val res = util?.findMyPhone() ?: return null
+                res.spokenReply to "Find Phone"
+            }
+            "navigate" -> {
+                val place = call.args["arg0"]?.toString()?.trim().orEmpty()
+                if (place.isEmpty()) return null
+                val res = util?.navigateTo(place) ?: return null
+                res.spokenReply to "Navigation"
+            }
+            "alarm_action" -> {
+                if (call.args["action"]?.toString()?.equals("set", true) == true) {
+                    val v = call.args["value"]?.toString().orEmpty()
+                    val m = Regex("""(\d{1,2}):(\d{2})""").find(v) ?: return null
+                    val h = m.groupValues[1].toIntOrNull() ?: return null
+                    val min = m.groupValues[2].toIntOrNull() ?: return null
+                    val res = util?.setSystemAlarm(h, min) ?: return null
+                    res.spokenReply to "Alarm"
+                } else null
+            }
+            "lock_phone" -> {
+                val ok = com.jarvis.assistant.control.JarvisAccessibilityService.instance?.performLockScreen() == true
+                (if (ok) "Locked, sir." else "Enable J.A.R.V.I.S Accessibility Service in Settings first, sir.") to "Lock Screen"
+            }
+            else -> null
+        }
+    }
+
+    private fun callN8nBackend(text: String, intent: OfflineIntent, targetText: String) {
+        val backendQuery = if (intent == OfflineIntent.MORNING_BRIEFING) targetText else text
         val client = backendClient
         if (client == null || !currentConfig.isConfigured) {
             dispatch(

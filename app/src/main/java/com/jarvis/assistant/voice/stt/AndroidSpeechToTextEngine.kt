@@ -28,18 +28,24 @@ class AndroidSpeechToTextEngine(
     private var activeCallback: ((SpeechToTextEvent) -> Unit)? = null
     private var lastPartialText: String = ""
 
-    private val useOnDevice: Boolean =
+    // Use the system's standard SpeechRecognizer first (same high-accuracy Google speech engine
+    // used by Google/Indic voice typing) instead of forcing the tiny offline on-device pack.
+    // Falls back to on-device recognizer only if the standard service is unavailable.
+    private val hasStandardRecognizer: Boolean =
+        SpeechRecognizer.isRecognitionAvailable(appContext)
+    private val hasOnDevice: Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
-    private var forceStandardRecognizer: Boolean = false
+    private var useOnDeviceFallback: Boolean = !hasStandardRecognizer && hasOnDevice
+    private var forceStandardRecognizer: Boolean = hasStandardRecognizer
 
     override val isAvailable: Boolean
-        get() = useOnDevice || SpeechRecognizer.isRecognitionAvailable(appContext)
+        get() = hasStandardRecognizer || hasOnDevice
 
     override val displayName: String
         get() = when {
-            useOnDevice && !forceStandardRecognizer -> "Android on-device"
-            SpeechRecognizer.isRecognitionAvailable(appContext) -> "Android built-in"
+            hasStandardRecognizer && !useOnDeviceFallback -> "Google Speech (fast)"
+            hasOnDevice -> "Android on-device"
             else -> "Unavailable"
         }
 
@@ -66,11 +72,10 @@ class AndroidSpeechToTextEngine(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                if (!forceStandardRecognizer) {
-                    val tag = languageTag.ifBlank { Locale.getDefault().toLanguageTag() }
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag)
-                }
+                val tag = languageTag.ifBlank { DEFAULT_LANGUAGE_TAG }
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDeviceFallback)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_HYPOTHESES)
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs)
@@ -113,7 +118,7 @@ class AndroidSpeechToTextEngine(
 
     private fun ensureRecognizer(): SpeechRecognizer {
         recognizer?.let { return it }
-        val created = if (useOnDevice && !forceStandardRecognizer && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val created = if (useOnDeviceFallback && hasOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
         } else {
             SpeechRecognizer.createSpeechRecognizer(appContext)
@@ -215,7 +220,7 @@ class AndroidSpeechToTextEngine(
 
     companion object {
         const val DEFAULT_LANGUAGE_TAG = "en-IN"
-        const val DEFAULT_COMMAND_SILENCE_MS = 900L
+        const val DEFAULT_COMMAND_SILENCE_MS = 1_250L
         const val MAX_HYPOTHESES = 5
     }
 }

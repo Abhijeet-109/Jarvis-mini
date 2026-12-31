@@ -1,0 +1,167 @@
+{
+  "model": "/kaggle/temp/lora_adapter",
+  "revision": null,
+  "recipe": "int4",
+  "output_dir": "/kaggle/temp/out/lora_adapter",
+  "status": "converted_pass",
+  "stage": null,
+  "decisions": {
+    "route": "gemma4_v2",
+    "gate_backend": "cpu",
+    "quantization": "int4_block128_channelwise_embeddings",
+    "adapter": {
+      "base": "unsloth/gemma-4-E2B-it",
+      "revision": "d36bdd3855c82a6a1a23f7c459b749f5724ae75d",
+      "device": "cpu",
+      "merge_dtype": "float32",
+      "merged_dir": "/kaggle/temp/out/lora_adapter/.gemma4-merged-8pzs352t"
+    },
+    "model_type": "gemma4",
+    "lock": false,
+    "template": {
+      "original_sha256": "241c50d86bdfe5e43307da87f559cd2416aacd67a8de46c15acc0105ef2200b7",
+      "form": "get",
+      "edits": {
+        "get->index": 25
+      },
+      "final_sha256": "8ea2ca48bc9974d82fd597bc4b9f726f174472afef7d00049b6391dad2548d86",
+      "oracle": "minijinja 2.14.0 (runtime settings, literal messages) against transformers render_jinja_template",
+      "macro": "LiteRT-LM a8178d7d models/qwen3/chat_template.jinja (format_content, Apache-2.0)",
+      "macro_sha256": "a146c227eebbdaa9e9f9c632b7f09114ab091ccc9a95994afccf4012aa12ac87",
+      "classes": {
+        "c1": "raise",
+        "c2": "raise",
+        "c3": "raise",
+        "c4_true": "raise",
+        "c4_false": "raise"
+      },
+      "basis": {
+        "c1": "string",
+        "c2": "parts",
+        "c3": "string",
+        "c4_true": "string",
+        "c4_false": "string"
+      },
+      "cases": {
+        "c1": {
+          "basis": "string",
+          "reference": {
+            "sha256": "31824e7fd2f08acc5a31b470fca80776347250b8ffc4b9e868fd6f9b6213d661",
+            "bytes": 63
+          },
+          "runtime_parts": {
+            "sha256": "31824e7fd2f08acc5a31b470fca80776347250b8ffc4b9e868fd6f9b6213d661",
+            "bytes": 63
+          },
+          "equal": true
+        },
+        "c2": {
+          "basis": "parts",
+          "reference": {
+            "sha256": "5f615b46342cda59f12b727b314e5e432f33ed61aff6e62cca06b178a4811c04",
+            "bytes": 164
+          },
+          "runtime_parts": {
+            "sha256": "5f615b46342cda59f12b727b314e5e432f33ed61aff6e62cca06b178a4811c04",
+            "bytes": 164
+          },
+          "equal": true
+        },
+        "c3": {
+          "basis": "string",
+          "reference": {
+            "sha256": "b6720ad048a415b9ee46f5af397d5ba6518a103e2378cf7499b33d9b42d2f44e",
+            "bytes": 205
+          },
+          "runtime_parts": {
+            "sha256": "b6720ad048a415b9ee46f5af397d5ba6518a103e2378cf7499b33d9b42d2f44e",
+            "bytes": 205
+          },
+          "equal": true
+        },
+        "c4_true": {
+          "basis": "string",
+          "reference": {
+            "sha256": "c371ab1dc262fd3e2926a9a8ea4dee8dc2a240d920579d2dee20ef04aadc0f81",
+            "bytes": 95
+          },
+          "runtime_parts": {
+            "sha256": "c371ab1dc262fd3e2926a9a8ea4dee8dc2a240d920579d2dee20ef04aadc0f81",
+            "bytes": 95
+          },
+          "equal": true
+        },
+        "c4_false": {
+          "basis": "string",
+          "reference": {
+            "sha256": "31824e7fd2f08acc5a31b470fca80776347250b8ffc4b9e868fd6f9b6213d661",
+            "bytes": 63
+          },
+          "runtime_parts": {
+            "sha256": "31824e7fd2f08acc5a31b470fca80776347250b8ffc4b9e868fd6f9b6213d661",
+            "bytes": 63
+          },
+          "equal": true
+        }
+      },
+      "pass": true,
+      "reason": null,
+      "unwrapped": null
+    },
+    "system_metadata": {
+      "uuid": "fad1be5b-dd4d-5549-8a6e-077aac8ff111",
+      "creation_timestamp": "1970-01-01T00:00:00.000000+00:00"
+    },
+    "bf16to32": {
+      "report": "/kaggle/temp/out/lora_adapter/lora_adapter_int4.bf16to32.json",
+      "checked_input": true
+    }
+  },
+  "timestamp": "2026-12-30T10:51:28",
+  "memory": {
+    "available_bytes": 31581097984,
+    "minimum_bytes": 23622320128,
+    "minimum_source": "weights-in-graph form, Docker stats max 21.48 GiB on 2026-11-20"
+  },
+  "toolchain": {
+    "id": "lt0.11.0.dev20261119-b0.20.0.dev20261118-t2.13.0+cpu",
+    "python": "3.13.18",
+    "pinned_env": true,
+    "uv_lock_sha256": "a5d8bf9feab0ddb837bf42e117c9530e009a5dadd961bee4f29f636a9229d14d"
+  },
+  "download": {
+    "seconds": 77.2,
+    "files": 7,
+    "files_already_cached": 1,
+    "bytes_fetched": 10278834188,
+    "verified": 7
+  },
+  "export_call": "litert_torch.generative.export_hf.export.export(model='/kaggle/temp/out/lora_adapter/.gemma4-merged-8pzs352t', output_dir='/kaggle/temp/out/lora_adapter/.gemma4-export-en9c70_3', task='text_generation', quantization_recipe='/kaggle/temp/xdg_cache/hf-to-litertlm/0.1.3/recipes/gemma4_v2/int4_block128.json', prefill_lengths=[1024, 128], cache_length=2048, externalize_embedder=True, externalize_weights=False, use_jinja_template=True, use_v2=True, delete_in_memory_params=True, model_dtype='bfloat16', apply_gpu_composites=True, use_qkv_norm_rope_composite=False, use_sdpa_composite=False, fuse_gate_up=False, fuse_qkv=False, use_rope_composite=False, use_swiglu_composite=False, use_short_conv_composite=False, use_bool_mask=False, enable_gpu_dynamic_cache=False, jinja_chat_template_override='/kaggle/temp/out/lora_adapter/.gemma4-export-en9c70_3/chat_template.bundle.jinja')",
+  "export_seconds": 674.7,
+  "bundle": "/kaggle/temp/out/lora_adapter/lora_adapter_int4.litertlm",
+  "bundle_bytes": 2641512560,
+  "bundle_export_name": "model.litertlm",
+  "gate": {
+    "score": 7,
+    "of": 8,
+    "degenerate": false,
+    "passed": true,
+    "engine": "litert-lm CLI (scripts/litert_lm_cli_verifier.py)",
+    "backend": "cpu"
+  },
+  "gate_seconds": 177,
+  "check": {
+    "engine": "0.19.2",
+    "backend": "cpu",
+    "seconds": 21.3,
+    "answer_head": "pineapple",
+    "pass": true,
+    "arithmetic": {
+      "prompt": "What is 17 + 25? Answer with the number only.",
+      "expected": "42",
+      "answer_head": "42",
+      "match": true,
+      "seconds": 21.4
+    }
+  }
+}

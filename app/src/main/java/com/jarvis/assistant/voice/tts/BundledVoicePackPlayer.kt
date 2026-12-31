@@ -11,16 +11,27 @@ import java.util.Locale
  */
 class BundledVoicePackPlayer(context: Context) {
     private val assets = context.applicationContext.assets
+    private val assetFiles: Set<String> by lazy {
+        runCatching { assets.list(PACK_DIR)?.toSet().orEmpty() }.getOrDefault(emptySet())
+    }
     private val textToKey: Map<String, String> by lazy { loadManifest() }
+    // Pre-cached in memory so repeated Cartesia clips start immediately with zero disk I/O stalls.
+    private val pcmCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
     val availableClipCount: Int
         get() = textToKey.size
 
-    fun hasClip(key: String): Boolean =
-        runCatching { assets.open("$PACK_DIR/$key.pcm").use { it.available() > 0 } }.getOrDefault(false)
+    fun hasClip(key: String): Boolean = "$key.pcm" in assetFiles
 
-    fun loadClip(key: String): ByteArray? =
-        runCatching { assets.open("$PACK_DIR/$key.pcm").use { it.readBytes() } }.getOrNull()
+    fun loadClip(key: String): ByteArray? {
+        pcmCache[key]?.let { return it }
+        if (!hasClip(key)) return null
+        val loaded = runCatching { assets.open("$PACK_DIR/$key.pcm").use { it.readBytes() } }.getOrNull()
+        if (loaded != null && loaded.isNotEmpty()) {
+            pcmCache[key] = loaded
+        }
+        return loaded
+    }
 
     /**
      * Resolves an exact fixed phrase OR stitches a known template (volume/battery)

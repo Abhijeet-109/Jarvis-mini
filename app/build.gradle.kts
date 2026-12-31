@@ -80,6 +80,9 @@ dependencies {
     // Offline keyword spotting (official k2-fsa/sherpa-onnx v2.0.4 static-link AAR)
     implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
 
+    // On-device LiteRT-LM runtime for Gemma 4 Ep3 Surgical (.litertlm)
+    implementation(libs.litertlm.android)
+
     // Local conversation history persistence (Room)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

@@ -34,13 +34,13 @@ data class WakeSensitivityConfig(
     val keywordsThreshold: Float,
 ) {
     companion object {
-        const val DEFAULT_SENSITIVITY = 0.78f
+        const val DEFAULT_SENSITIVITY = 0.65f
 
         fun fromSlider(raw: Float): WakeSensitivityConfig {
             val s = raw.coerceIn(0f, 1f)
-            // Higher boosting score & lower trigger threshold make all 4 wake phrases catch crisply.
-            val score = (1.6f + s * 1.6f).coerceIn(1.6f, 3.2f)
-            val threshold = (0.42f - s * 0.34f).coerceIn(0.08f, 0.42f)
+            // Balanced sherpa-onnx sweep range: score 1.0..2.2, threshold 0.35..0.15.
+            val score = (1.0f + s * 1.2f).coerceIn(1.0f, 2.2f)
+            val threshold = (0.35f - s * 0.20f).coerceIn(0.15f, 0.35f)
             return WakeSensitivityConfig(
                 sensitivity = s,
                 keywordsScore = score,
